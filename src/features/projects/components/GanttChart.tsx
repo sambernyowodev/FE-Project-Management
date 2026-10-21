@@ -490,8 +490,13 @@ export function GanttChart({ project, activities = [], members = [], holidays }:
                                 <div className="flex flex-col gap-1 text-secondary font-medium">
                                   <div className="flex items-center gap-1.5">
                                     <Calendar className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{formatDate(act.startDate, 'short')} - {formatDate(act.endDate, 'short')}</span>
+                                    <span>Plan: {formatDate(act.startDate, 'short')} - {formatDate(act.endDate, 'short')}</span>
                                   </div>
+                                  {(act.actualStart || act.actualEnd) && (
+                                    <div className="text-[11px] text-primary/90 pl-5">
+                                      Act: {formatDate(act.actualStart, 'short')} - {formatDate(act.actualEnd, 'short')}
+                                    </div>
+                                  )}
                                   <div className="flex items-center justify-between text-[10px] mt-1 bg-surface-container-low p-1.5 rounded border border-outline-variant/40">
                                     <span>Durasi: <strong>{act.durationDays} hari</strong></span>
                                     <span>Mandays: <strong>{Math.round(act.mandays || 0)} md</strong></span>

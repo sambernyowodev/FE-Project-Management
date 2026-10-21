@@ -9,6 +9,10 @@ export interface ActivityCalculationItem {
   start_date?: string | null;
   endDate?: string | null;
   end_date?: string | null;
+  actualStart?: string | null;
+  actual_start?: string | null;
+  actualEnd?: string | null;
+  actual_end?: string | null;
 }
 
 /**
@@ -57,14 +61,14 @@ export function calculateProjectSchedule(
 
   const validStartDates = activities
     .map(a => {
-      const d = a.startDate || a.start_date;
+      const d = a.actualStart || a.actual_start || a.startDate || a.start_date;
       return d ? parseLocalDate(d) : null;
     })
     .filter((d): d is Date => d !== null);
 
   const validEndDates = activities
     .map(a => {
-      const d = a.endDate || a.end_date;
+      const d = a.actualEnd || a.actual_end || a.endDate || a.end_date;
       return d ? parseLocalDate(d) : null;
     })
     .filter((d): d is Date => d !== null);
@@ -78,6 +82,99 @@ export function calculateProjectSchedule(
     : (fallbackEndDate || null);
 
   return { actualStart, actualEnd };
+}
+
+export type ScheduleVarianceStatus = 'delayed' | 'early' | 'shifted' | 'on_track' | 'empty';
+
+export interface ScheduleVariance {
+  status: ScheduleVarianceStatus;
+  diffDays: number;
+  startDiffDays: number;
+  label: string;
+  badgeClass: string;
+  details: string;
+  isDifferent: boolean;
+}
+
+/**
+ * Compares planned project dates with actual dates and returns variance metrics.
+ */
+export function getScheduleVariance(
+  planStart?: string | null,
+  planEnd?: string | null,
+  actualStart?: string | null,
+  actualEnd?: string | null
+): ScheduleVariance {
+  if (!actualStart && !actualEnd) {
+    return {
+      status: 'empty',
+      diffDays: 0,
+      startDiffDays: 0,
+      label: '-',
+      badgeClass: '',
+      details: 'Belum ada data jadwal actual',
+      isDifferent: false,
+    };
+  }
+
+  const pStart = parseLocalDate(planStart);
+  const pEnd = parseLocalDate(planEnd);
+  const aStart = parseLocalDate(actualStart);
+  const aEnd = parseLocalDate(actualEnd);
+
+  const diffDays = (pEnd && aEnd)
+    ? Math.round((aEnd.getTime() - pEnd.getTime()) / (1000 * 60 * 60 * 24))
+    : 0;
+
+  const startDiffDays = (pStart && aStart)
+    ? Math.round((aStart.getTime() - pStart.getTime()) / (1000 * 60 * 60 * 24))
+    : 0;
+
+  if (diffDays > 0) {
+    return {
+      status: 'delayed',
+      diffDays,
+      startDiffDays,
+      label: `Terlambat (+${diffDays} hr)`,
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50',
+      details: `Jadwal selesai mundur ${diffDays} hari dari rencana (${formatDate(pEnd, 'short')} ➔ ${formatDate(aEnd, 'short')})`,
+      isDifferent: true,
+    };
+  }
+
+  if (diffDays < 0) {
+    return {
+      status: 'early',
+      diffDays,
+      startDiffDays,
+      label: `Lebih Cepat (${diffDays} hr)`,
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50',
+      details: `Jadwal selesai ${Math.abs(diffDays)} hari lebih awal dari rencana (${formatDate(pEnd, 'short')} ➔ ${formatDate(aEnd, 'short')})`,
+      isDifferent: true,
+    };
+  }
+
+  if (startDiffDays !== 0) {
+    return {
+      status: 'shifted',
+      diffDays: 0,
+      startDiffDays,
+      label: startDiffDays > 0 ? `Mulai Mundur (+${startDiffDays} hr)` : `Mulai Maju (${startDiffDays} hr)`,
+      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50',
+      details: `Tanggal mulai bergeser ${Math.abs(startDiffDays)} hari (${formatDate(pStart, 'short')} ➔ ${formatDate(aStart, 'short')}), tanggal selesai sesuai rencana`,
+      isDifferent: true,
+    };
+  }
+
+  return {
+    status: 'on_track',
+    diffDays: 0,
+    startDiffDays: 0,
+    label: 'Sesuai Plan',
+    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
+    details: 'Jadwal aktual tepat sesuai rencana',
+    isDifferent: false,
+  };
 }
 
 /**

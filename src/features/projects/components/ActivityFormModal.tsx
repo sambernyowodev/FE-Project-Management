@@ -54,6 +54,8 @@ export function ActivityFormModal({
     mandays: '',
     startDate: '',
     endDate: '',
+    actualStart: '',
+    actualEnd: '',
     progressPct: '0',
     phase: 'DEVELOPMENT',
     assignedToId: '',
@@ -82,6 +84,8 @@ export function ActivityFormModal({
           mandays: activity.mandays !== undefined ? String(activity.mandays) : '',
           startDate: activity.startDate ? formatDateInput(activity.startDate) : '',
           endDate: activity.endDate ? formatDateInput(activity.endDate) : '',
+          actualStart: activity.actualStart ? formatDateInput(activity.actualStart) : (activity.startDate ? formatDateInput(activity.startDate) : ''),
+          actualEnd: activity.actualEnd ? formatDateInput(activity.actualEnd) : (activity.endDate ? formatDateInput(activity.endDate) : ''),
           progressPct: String(activity.progressPct || 0),
           phase: activity.phase || 'DEVELOPMENT',
           assignedToId: activity.assignedToId ? String(activity.assignedToId) : '',
@@ -100,6 +104,8 @@ export function ActivityFormModal({
           mandays: '',
           startDate: '',
           endDate: '',
+          actualStart: '',
+          actualEnd: '',
           progressPct: '0',
           phase: 'DEVELOPMENT',
           assignedToId: '',
@@ -113,6 +119,8 @@ export function ActivityFormModal({
 
   const startHoliday = useMemo(() => isNationalHoliday(formData.startDate, holidayMap), [formData.startDate, holidayMap]);
   const endHoliday = useMemo(() => isNationalHoliday(formData.endDate, holidayMap), [formData.endDate, holidayMap]);
+  const actualStartHoliday = useMemo(() => isNationalHoliday(formData.actualStart, holidayMap), [formData.actualStart, holidayMap]);
+  const actualEndHoliday = useMemo(() => isNationalHoliday(formData.actualEnd, holidayMap), [formData.actualEnd, holidayMap]);
 
   if (!isOpen) return null;
 
@@ -123,7 +131,19 @@ export function ActivityFormModal({
     setFormData(prev => {
       const next = { ...prev, [name]: val };
       
-      // If start date or end date changed, auto-calculate duration and working mandays
+      // Auto-sync actual dates with plan if actual dates were not independently modified
+      if (name === 'startDate' && typeof val === 'string') {
+        if (!prev.actualStart || prev.actualStart === prev.startDate) {
+          next.actualStart = val;
+        }
+      }
+      if (name === 'endDate' && typeof val === 'string') {
+        if (!prev.actualEnd || prev.actualEnd === prev.endDate) {
+          next.actualEnd = val;
+        }
+      }
+
+      // If plan start date or plan end date changed, auto-calculate duration and working mandays
       if ((name === 'startDate' || name === 'endDate') && typeof val === 'string') {
         const sDate = name === 'startDate' ? val : prev.startDate;
         const eDate = name === 'endDate' ? val : prev.endDate;
@@ -148,10 +168,17 @@ export function ActivityFormModal({
     e.preventDefault();
     setError('');
 
-    // Validations
+    // Validations: Tanggal selesai tidak boleh lebih kecil dari tanggal mulai
     if (formData.startDate && formData.endDate) {
       if (new Date(formData.startDate) > new Date(formData.endDate)) {
-        setError('Tanggal mulai tidak boleh setelah tanggal selesai');
+        setError('Tanggal Selesai (Plan) tidak boleh lebih kecil dari Tanggal Mulai (Plan)');
+        return;
+      }
+    }
+
+    if (formData.actualStart && formData.actualEnd) {
+      if (new Date(formData.actualStart) > new Date(formData.actualEnd)) {
+        setError('Tanggal Selesai (Actual) tidak boleh lebih kecil dari Tanggal Mulai (Actual)');
         return;
       }
     }
@@ -166,6 +193,8 @@ export function ActivityFormModal({
       mandays: formData.mandays ? Math.round(Number(formData.mandays)) : undefined,
       startDate: formData.startDate || undefined,
       endDate: formData.endDate || undefined,
+      actualStart: formData.actualStart || formData.startDate || undefined,
+      actualEnd: formData.actualEnd || formData.endDate || undefined,
       progressPct: Math.round(Number(formData.progressPct)),
       phase: formData.phase,
       assignedToId: formData.assignedToId || null,
@@ -328,11 +357,12 @@ export function ActivityFormModal({
             />
           </div>
 
+          {/* Plan Dates Section */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Start Date */}
+            {/* Start Date (Plan) */}
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-semibold text-on-background flex items-center justify-between">
-                <span>Tanggal Mulai</span>
+                <span>Tanggal Mulai (Plan)</span>
                 {startHoliday && (
                   <span className="text-[11px] font-bold text-red-600 bg-red-500/10 px-2 py-0.5 rounded-md border border-red-500/20">
                     Libur: {startHoliday.name}
@@ -354,10 +384,10 @@ export function ActivityFormModal({
               />
             </div>
 
-            {/* End Date */}
+            {/* End Date (Plan) */}
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-semibold text-on-background flex items-center justify-between">
-                <span>Tanggal Selesai</span>
+                <span>Tanggal Selesai (Plan)</span>
                 {endHoliday && (
                   <span className="text-[11px] font-bold text-red-600 bg-red-500/10 px-2 py-0.5 rounded-md border border-red-500/20">
                     Libur: {endHoliday.name}
@@ -368,6 +398,7 @@ export function ActivityFormModal({
                 type="date"
                 name="endDate"
                 value={formData.endDate}
+                min={formData.startDate || undefined}
                 onChange={handleChange}
                 onClick={(e) => e.currentTarget.showPicker?.()}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.(); }}
@@ -378,6 +409,69 @@ export function ActivityFormModal({
                 }`}
               />
             </div>
+          </div>
+
+          {/* Actual Dates Section */}
+          <div className="p-3.5 bg-surface-container-low/60 rounded-xl border border-outline-variant/60 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-primary uppercase tracking-wider">Jadwal Aktual (Actual)</span>
+              <span className="text-[11px] text-secondary">Default sama dengan Plan, dapat diedit terpisah</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Start Date (Actual) */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-on-background flex items-center justify-between">
+                  <span>Tanggal Mulai (Actual)</span>
+                  {actualStartHoliday && (
+                    <span className="text-[11px] font-bold text-red-600 bg-red-500/10 px-2 py-0.5 rounded-md border border-red-500/20">
+                      Libur: {actualStartHoliday.name}
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="date"
+                  name="actualStart"
+                  value={formData.actualStart}
+                  onChange={handleChange}
+                  onClick={(e) => e.currentTarget.showPicker?.()}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.(); }}
+                  className={`w-full px-4 py-2 border rounded-lg text-sm bg-background focus:outline-none focus:ring-2 transition-all cursor-pointer ${
+                    actualStartHoliday
+                      ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500'
+                      : 'border-outline-variant focus:ring-primary/20 focus:border-primary'
+                  }`}
+                />
+              </div>
+
+              {/* End Date (Actual) */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-on-background flex items-center justify-between">
+                  <span>Tanggal Selesai (Actual)</span>
+                  {actualEndHoliday && (
+                    <span className="text-[11px] font-bold text-red-600 bg-red-500/10 px-2 py-0.5 rounded-md border border-red-500/20">
+                      Libur: {actualEndHoliday.name}
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="date"
+                  name="actualEnd"
+                  value={formData.actualEnd}
+                  min={formData.actualStart || undefined}
+                  onChange={handleChange}
+                  onClick={(e) => e.currentTarget.showPicker?.()}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.(); }}
+                  className={`w-full px-4 py-2 border rounded-lg text-sm bg-background focus:outline-none focus:ring-2 transition-all cursor-pointer ${
+                    actualEndHoliday
+                      ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500'
+                      : 'border-outline-variant focus:ring-primary/20 focus:border-primary'
+                  }`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
             {/* Duration Days */}
             <div className="flex flex-col gap-1.5">

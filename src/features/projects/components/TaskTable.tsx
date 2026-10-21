@@ -4,6 +4,7 @@ import { useDeleteProjectActivity, useUpdateActivityProgress } from '@/modules/p
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
 import { formatDate } from '@/shared/lib/formatter';
+import { getScheduleVariance } from '@/shared/lib/project-calculations';
 import type { ProjectActivity, ProjectMember } from '@/modules/projects/types';
 
 interface TaskTableProps {
@@ -82,22 +83,23 @@ export function TaskTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[900px]">
+        <table className="w-full text-left border-collapse min-w-[980px]">
           <thead>
             <tr className="border-b border-outline-variant bg-surface-container-low/50">
-              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[30%]">Aktivitas / Task</th>
+              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[24%]">Aktivitas / Task</th>
               <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider">Phase</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[8%] text-center">Mandays</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[22%]">Jadwal Rencana</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[7%] text-center">Mandays</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[210px] min-w-[210px] max-w-[210px]">Jadwal Rencana</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[210px] min-w-[210px] max-w-[210px]">Jadwal Actual</th>
               <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider">Resource</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[15%]">Progress</th>
-              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider text-right w-[12%]">Aksi</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[13%]">Progress</th>
+              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider text-right w-[10%]">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant">
             {sortedActivities.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-6 py-12 text-center text-secondary">
+                <td colSpan={8} className="px-6 py-12 text-center text-secondary">
                   Belum ada aktivitas. Klik "Tambah Aktivitas" untuk mulai merencanakan project timeline.
                 </td>
               </tr>
@@ -151,16 +153,18 @@ export function TaskTable({
                       )}
                     </td>
 
-                    {/* Schedule Column */}
-                    <td className="px-4 py-4">
+                    {/* Plan Schedule Column */}
+                    <td className="px-4 py-4 w-[210px] min-w-[210px] max-w-[210px]">
                       {act.startDate || act.endDate ? (
                         <div className="flex flex-col text-xs text-secondary gap-0.5">
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5" title="Jadwal Rencana (Plan)">
                             <Calendar className="w-3.5 h-3.5 text-secondary/60 shrink-0" />
-                            <span>{formatDate(act.startDate, 'short')} - {formatDate(act.endDate, 'short')}</span>
+                            <span className="text-[11px] font-medium text-on-surface-variant">
+                              {formatDate(act.startDate, 'short')} - {formatDate(act.endDate, 'short')}
+                            </span>
                           </div>
                           {act.durationDays !== undefined && (
-                            <span className="font-medium text-[10px] text-primary/80 ml-4.5">
+                            <span className="font-medium text-[10px] text-secondary/60 pl-5">
                               ({act.durationDays} Hari Kalender)
                             </span>
                           )}
@@ -169,6 +173,51 @@ export function TaskTable({
                         <span className="text-xs text-secondary/40 font-normal">-</span>
                       )}
                     </td>
+
+                    {/* Actual Schedule Column */}
+                    {(() => {
+                      if (!act.actualStart && !act.actualEnd) {
+                        return (
+                          <td className="px-4 py-4 w-[210px] min-w-[210px] max-w-[210px]">
+                            <span className="text-xs text-secondary/40 font-normal">-</span>
+                          </td>
+                        );
+                      }
+
+                      const variance = getScheduleVariance(act.startDate, act.endDate, act.actualStart, act.actualEnd);
+
+                      let cellBg = '';
+                      let textColor = 'text-secondary';
+                      let iconColor = 'text-primary/70';
+
+                      if (variance.status === 'delayed') {
+                        cellBg = 'bg-rose-50/80 dark:bg-rose-950/30';
+                        textColor = 'text-rose-700 dark:text-rose-300 font-semibold';
+                        iconColor = 'text-rose-600 dark:text-rose-400';
+                      } else if (variance.status === 'early') {
+                        cellBg = 'bg-emerald-50/80 dark:bg-emerald-950/30';
+                        textColor = 'text-emerald-700 dark:text-emerald-300 font-semibold';
+                        iconColor = 'text-emerald-600 dark:text-emerald-400';
+                      } else if (variance.status === 'shifted') {
+                        cellBg = 'bg-amber-50/80 dark:bg-amber-950/30';
+                        textColor = 'text-amber-700 dark:text-amber-300 font-semibold';
+                        iconColor = 'text-amber-600 dark:text-amber-400';
+                      }
+
+                      return (
+                        <td 
+                          className={`px-4 py-4 w-[210px] min-w-[210px] max-w-[210px] transition-colors ${cellBg}`} 
+                          title={variance.isDifferent ? variance.details : undefined}
+                        >
+                          <div className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+                            <Calendar className={`w-3.5 h-3.5 shrink-0 ${iconColor}`} />
+                            <span className={`text-[11px] ${textColor}`}>
+                              {formatDate(act.actualStart, 'short')} - {formatDate(act.actualEnd, 'short')}
+                            </span>
+                          </div>
+                        </td>
+                      );
+                    })()}
 
                     {/* Resource Column */}
                     <td className="px-4 py-4">

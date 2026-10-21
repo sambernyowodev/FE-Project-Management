@@ -51,6 +51,14 @@ export function ExcelImportModal({
       const copy = [...prev];
       copy[index] = { ...copy[index], [field]: value };
 
+      // Auto-sync actual dates with plan if actual dates are not yet independently modified
+      if (field === 'startDate' && (!copy[index].actualStartDate || copy[index].actualStartDate === copy[index].startDate)) {
+        copy[index].actualStartDate = String(value);
+      }
+      if (field === 'endDate' && (!copy[index].actualEndDate || copy[index].actualEndDate === copy[index].endDate)) {
+        copy[index].actualEndDate = String(value);
+      }
+
       // Clear errors on field change
       if (field === 'activityName') {
         const existing = existingActivities.find(
@@ -76,6 +84,23 @@ export function ExcelImportModal({
     const validRows = rows.filter(r => r.activityName.trim().length > 0);
     if (validRows.length === 0) {
       setErrorMsg('Tidak ada data aktivitas yang valid untuk diimport.');
+      return;
+    }
+
+    // Validations: Tanggal Selesai tidak boleh lebih kecil dari Tanggal Mulai
+    const invalidPlanRow = validRows.find(
+      r => r.startDate && r.endDate && new Date(r.startDate) > new Date(r.endDate)
+    );
+    if (invalidPlanRow) {
+      setErrorMsg(`Aktivitas "${invalidPlanRow.activityName}": Tanggal Selesai (Plan) tidak boleh lebih kecil dari Tanggal Mulai (Plan).`);
+      return;
+    }
+
+    const invalidActualRow = validRows.find(
+      r => (r.actualStartDate || r.startDate) && (r.actualEndDate || r.endDate) && new Date(r.actualStartDate || r.startDate!) > new Date(r.actualEndDate || r.endDate!)
+    );
+    if (invalidActualRow) {
+      setErrorMsg(`Aktivitas "${invalidActualRow.activityName}": Tanggal Selesai (Actual) tidak boleh lebih kecil dari Tanggal Mulai (Actual).`);
       return;
     }
 
@@ -114,6 +139,8 @@ export function ExcelImportModal({
           mandays: r.mandays,
           startDate: r.startDate || undefined,
           endDate: r.endDate || undefined,
+          actualStart: r.actualStartDate || r.startDate || undefined,
+          actualEnd: r.actualEndDate || r.endDate || undefined,
           progressPct: r.progressPct || 0,
           phase: r.phase || 'DEVELOPMENT',
           assignedToId,
@@ -242,14 +269,16 @@ export function ExcelImportModal({
             <thead>
               <tr className="border-b border-outline-variant bg-surface-container-low font-bold text-secondary uppercase tracking-wider">
                 <th className="p-2.5 w-10 text-center">#</th>
-                <th className="p-2.5 min-w-[220px]">Nama Aktivitas *</th>
-                <th className="p-2.5 min-w-[130px]">Phase</th>
-                <th className="p-2.5 min-w-[140px]">Feature</th>
-                <th className="p-2.5 min-w-[120px]">Mulai</th>
-                <th className="p-2.5 min-w-[120px]">Selesai</th>
-                <th className="p-2.5 min-w-[80px]">Mandays</th>
-                <th className="p-2.5 min-w-[150px]">Resource</th>
-                <th className="p-2.5 min-w-[80px]">Progress</th>
+                <th className="p-2.5 min-w-[200px]">Nama Aktivitas *</th>
+                <th className="p-2.5 min-w-[120px]">Phase</th>
+                <th className="p-2.5 min-w-[130px]">Feature</th>
+                <th className="p-2.5 min-w-[125px]">Mulai (Plan)</th>
+                <th className="p-2.5 min-w-[125px]">Selesai (Plan)</th>
+                <th className="p-2.5 min-w-[125px]">Mulai (Actual)</th>
+                <th className="p-2.5 min-w-[125px]">Selesai (Actual)</th>
+                <th className="p-2.5 min-w-[70px]">Mandays</th>
+                <th className="p-2.5 min-w-[140px]">Resource</th>
+                <th className="p-2.5 min-w-[70px]">Progress</th>
                 <th className="p-2.5 w-16 text-center">Status</th>
                 <th className="p-2.5 w-10 text-center">Hapus</th>
               </tr>
@@ -297,7 +326,7 @@ export function ExcelImportModal({
                     />
                   </td>
 
-                  {/* Start Date */}
+                  {/* Start Date (Plan) */}
                   <td className="p-1.5">
                     <input
                       type="date"
@@ -308,14 +337,46 @@ export function ExcelImportModal({
                     />
                   </td>
 
-                  {/* End Date */}
+                  {/* End Date (Plan) */}
                   <td className="p-1.5">
                     <input
                       type="date"
                       value={row.endDate || ''}
+                      min={row.startDate || undefined}
                       onChange={(e) => handleCellChange(idx, 'endDate', e.target.value)}
                       onClick={(e) => e.currentTarget.showPicker?.()}
+                      className={`w-full px-2 py-1 border rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer ${
+                        row.startDate && row.endDate && new Date(row.startDate) > new Date(row.endDate)
+                          ? 'border-error bg-error/10'
+                          : 'border-outline-variant'
+                      }`}
+                    />
+                  </td>
+
+                  {/* Actual Start Date */}
+                  <td className="p-1.5">
+                    <input
+                      type="date"
+                      value={row.actualStartDate || row.startDate || ''}
+                      onChange={(e) => handleCellChange(idx, 'actualStartDate', e.target.value)}
+                      onClick={(e) => e.currentTarget.showPicker?.()}
                       className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                    />
+                  </td>
+
+                  {/* Actual End Date */}
+                  <td className="p-1.5">
+                    <input
+                      type="date"
+                      value={row.actualEndDate || row.endDate || ''}
+                      min={row.actualStartDate || row.startDate || undefined}
+                      onChange={(e) => handleCellChange(idx, 'actualEndDate', e.target.value)}
+                      onClick={(e) => e.currentTarget.showPicker?.()}
+                      className={`w-full px-2 py-1 border rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer ${
+                        (row.actualStartDate || row.startDate) && (row.actualEndDate || row.endDate) && new Date(row.actualStartDate || row.startDate!) > new Date(row.actualEndDate || row.endDate!)
+                          ? 'border-error bg-error/10'
+                          : 'border-outline-variant'
+                      }`}
                     />
                   </td>
 

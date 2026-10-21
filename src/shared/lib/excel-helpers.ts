@@ -11,7 +11,8 @@ import {
   calculateProjectSchedule,
   calculateWorkingMandays,
   calculateCalendarDays,
-  createHolidayMap
+  createHolidayMap,
+  getScheduleVariance
 } from '@/shared/lib/project-calculations';
 import type { ProjectActivity, ProjectMember, Project } from '@/modules/projects/types';
 import type { Holiday } from '@/modules/master/holidays/types';
@@ -26,6 +27,8 @@ export interface ParsedExcelRow {
   details?: string;
   startDate?: string;
   endDate?: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
   durationDays?: number;
   mandays?: number;
   assignedToName?: string;
@@ -80,6 +83,8 @@ export function generateTimelineExcelTemplate(
     'Details': act.details || '',
     'Start Date (YYYY-MM-DD)': act.startDate ? act.startDate.split('T')[0] : '',
     'End Date (YYYY-MM-DD)': act.endDate ? act.endDate.split('T')[0] : '',
+    'Actual Start Date (YYYY-MM-DD)': act.actualStart ? act.actualStart.split('T')[0] : (act.startDate ? act.startDate.split('T')[0] : ''),
+    'Actual End Date (YYYY-MM-DD)': act.actualEnd ? act.actualEnd.split('T')[0] : (act.endDate ? act.endDate.split('T')[0] : ''),
     'Duration Days': act.durationDays !== undefined ? act.durationDays : '',
     'Mandays': act.mandays !== undefined ? act.mandays : '',
     'Assigned Resource': act.assignedToId ? memberMap.get(act.assignedToId) || '' : '',
@@ -128,6 +133,8 @@ export function generateTimelineExcelTemplate(
     { wch: 50 }, // Details
     { wch: 20 }, // Start Date
     { wch: 20 }, // End Date
+    { wch: 24 }, // Actual Start Date
+    { wch: 24 }, // Actual End Date
     { wch: 15 }, // Duration
     { wch: 12 }, // Mandays
     { wch: 25 }, // Assigned Resource
@@ -277,12 +284,21 @@ export function parseTimelineExcel(
           const subFeature = getVal(['Sub Feature', 'SubModul']);
           const details = getVal(['Details', 'Deskripsi', 'Detail']);
 
-          let startDate = getVal(['Start Date (YYYY-MM-DD)', 'Start Date', 'Tanggal Mulai']);
-          let endDate = getVal(['End Date (YYYY-MM-DD)', 'End Date', 'Tanggal Selesai']);
+          let startDate = getVal(['Start Date (YYYY-MM-DD)', 'Start Date', 'Tanggal Mulai', 'Start Date (Plan)', 'Tanggal Mulai (Plan)']);
+          let endDate = getVal(['End Date (YYYY-MM-DD)', 'End Date', 'Tanggal Selesai', 'End Date (Plan)', 'Tanggal Selesai (Plan)']);
+
+          let actualStartDate = getVal(['Actual Start Date (YYYY-MM-DD)', 'Actual Start Date', 'Tanggal Mulai Aktual', 'Tanggal Mulai Actual', 'Actual Start']);
+          let actualEndDate = getVal(['Actual End Date (YYYY-MM-DD)', 'Actual End Date', 'Tanggal Selesai Aktual', 'Tanggal Selesai Actual', 'Actual End']);
 
           // Format Date helper if Excel returned Date object string
           if (startDate && startDate.includes('T')) startDate = startDate.split('T')[0];
           if (endDate && endDate.includes('T')) endDate = endDate.split('T')[0];
+          if (actualStartDate && actualStartDate.includes('T')) actualStartDate = actualStartDate.split('T')[0];
+          if (actualEndDate && actualEndDate.includes('T')) actualEndDate = actualEndDate.split('T')[0];
+
+          // Default fallback to Plan if Actual is empty
+          if (!actualStartDate && startDate) actualStartDate = startDate;
+          if (!actualEndDate && endDate) actualEndDate = endDate;
 
           const durationDaysVal = getVal(['Duration Days', 'Duration', 'Durasi']);
           const durationDays = durationDaysVal
@@ -310,7 +326,11 @@ export function parseTimelineExcel(
           }
 
           if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
-            errors.push('Tanggal Mulai tidak boleh melampaui Tanggal Selesai');
+            errors.push('Tanggal Selesai (Plan) tidak boleh lebih kecil dari Tanggal Mulai (Plan)');
+          }
+
+          if (actualStartDate && actualEndDate && new Date(actualStartDate) > new Date(actualEndDate)) {
+            errors.push('Tanggal Selesai (Actual) tidak boleh lebih kecil dari Tanggal Mulai (Actual)');
           }
 
           // Duplicate check
@@ -326,6 +346,8 @@ export function parseTimelineExcel(
             details,
             startDate,
             endDate,
+            actualStartDate,
+            actualEndDate,
             durationDays,
             mandays,
             assignedToName,
@@ -466,11 +488,31 @@ export function exportTimelineGanttToExcel(
     currentDay = addDays(currentDay, 1);
   }
 
+  // 3. Build Gantt Timeline Rows with 2-Tier Header
+  const baseHeaderNames = [
+    'No',
+    'Activity Name',
+    'Feature / Module',
+    'Sub Feature',
+    'Details',
+    'Plan Start Date',
+    'Plan End Date',
+    'Actual Start Date',
+    'Actual End Date',
+    'Duration (Days)',
+    'Mandays',
+    'Assigned Resource',
+    'Progress',
+    'Status',
+    'Is Milestone',
+  ];
+  const baseColCount = baseHeaderNames.length;
+
   // Group days by Month & Year for the 2-tier top header
   const monthGroups: { label: string; yearMonth: string; startCol: number; endCol: number; dayCount: number }[] = [];
   days.forEach((d, dIdx) => {
     const ym = `${d.date.getFullYear()}-${d.date.getMonth()}`;
-    const colIdx = 13 + dIdx;
+    const colIdx = baseColCount + dIdx;
     const existing = monthGroups.find(g => g.yearMonth === ym);
     if (existing) {
       existing.dayCount++;
@@ -487,27 +529,10 @@ export function exportTimelineGanttToExcel(
     }
   });
 
-  // 3. Build Gantt Timeline Rows with 2-Tier Header
-  const baseHeaderNames = [
-    'No',
-    'Activity Name',
-    'Feature / Module',
-    'Sub Feature',
-    'Details',
-    'Start Date',
-    'End Date',
-    'Duration (Days)',
-    'Mandays',
-    'Assigned Resource',
-    'Progress',
-    'Status',
-    'Is Milestone',
-  ];
-
   // Header Row 0 (Top: Month & Year)
   const headerRow0: (string | number)[] = [...baseHeaderNames];
   days.forEach((_, dIdx) => {
-    const colIdx = 13 + dIdx;
+    const colIdx = baseColCount + dIdx;
     const group = monthGroups.find(g => g.startCol === colIdx);
     headerRow0.push(group ? group.label : '');
   });
@@ -536,14 +561,21 @@ export function exportTimelineGanttToExcel(
       statusText = 'In Progress';
     }
 
+    const planStart = act.startDate ? act.startDate.split('T')[0] : '';
+    const planEnd = act.endDate ? act.endDate.split('T')[0] : '';
+    const actualStart = act.actualStart ? act.actualStart.split('T')[0] : '';
+    const actualEnd = act.actualEnd ? act.actualEnd.split('T')[0] : '';
+
     const rowData: (string | number)[] = [
       idx + 1,
       act.parentId ? `  ↳ ${act.activityName}` : act.activityName,
       act.feature || '',
       act.subFeature || '',
       act.details || '',
-      act.startDate ? act.startDate.split('T')[0] : '',
-      act.endDate ? act.endDate.split('T')[0] : '',
+      planStart,
+      planEnd,
+      actualStart,
+      actualEnd,
       act.durationDays !== undefined ? Math.round(Number(act.durationDays)) : '',
       act.mandays !== undefined ? Math.round(Number(act.mandays)) : '',
       act.assignedToId ? memberMap.get(act.assignedToId) || '' : 'Unassigned',
@@ -588,8 +620,8 @@ export function exportTimelineGanttToExcel(
 
   // Define Merges for 2-Tier Header
   const merges: XLSX.Range[] = [];
-  // Merge info columns (0 - 12) vertically across Row 0 and Row 1
-  for (let c = 0; c < 13; c++) {
+  // Merge info columns (0 to baseColCount - 1) vertically across Row 0 and Row 1
+  for (let c = 0; c < baseColCount; c++) {
     merges.push({ s: { r: 0, c }, e: { r: 1, c } });
   }
   // Merge month groups horizontally in Row 0
@@ -600,8 +632,8 @@ export function exportTimelineGanttToExcel(
   });
   ganttSheet['!merges'] = merges;
 
-  // Style Info Column Headers (r = 0 and r = 1, cols 0 to 12)
-  for (let c = 0; c < 13; c++) {
+  // Style Info Column Headers (r = 0 and r = 1, cols 0 to baseColCount - 1)
+  for (let c = 0; c < baseColCount; c++) {
     [0, 1].forEach((r) => {
       const cellRef = XLSX.utils.encode_cell({ r, c });
       if (!ganttSheet[cellRef]) ganttSheet[cellRef] = { t: 's', v: '' };
@@ -619,9 +651,9 @@ export function exportTimelineGanttToExcel(
     });
   }
 
-  // Style Month Group Headers in Row 0 (col 13 onwards)
+  // Style Month Group Headers in Row 0 (col baseColCount onwards)
   days.forEach((_, dIdx) => {
-    const c = 13 + dIdx;
+    const c = baseColCount + dIdx;
     const cellRef = XLSX.utils.encode_cell({ r: 0, c });
     if (!ganttSheet[cellRef]) ganttSheet[cellRef] = { t: 's', v: '' };
     ganttSheet[cellRef].s = {
@@ -637,9 +669,9 @@ export function exportTimelineGanttToExcel(
     };
   });
 
-  // Style Day Headers in Row 1 (col 13 onwards) - Highlight Holidays in Red
+  // Style Day Headers in Row 1 (col baseColCount onwards) - Highlight Holidays in Red
   days.forEach((d, dIdx) => {
-    const c = 13 + dIdx;
+    const c = baseColCount + dIdx;
     const cellRef = XLSX.utils.encode_cell({ r: 1, c });
     if (!ganttSheet[cellRef]) ganttSheet[cellRef] = { t: 's', v: '' };
 
@@ -676,18 +708,25 @@ export function exportTimelineGanttToExcel(
     const overdue = isOverdue(act);
     const isChild = Boolean(act.parentId);
 
-    // Style standard info columns (cols 0 - 12)
-    for (let c = 0; c < 13; c++) {
+    const planStart = act.startDate ? act.startDate.split('T')[0] : '';
+    const planEnd = act.endDate ? act.endDate.split('T')[0] : '';
+    const actualStart = act.actualStart ? act.actualStart.split('T')[0] : '';
+    const actualEnd = act.actualEnd ? act.actualEnd.split('T')[0] : '';
+
+    // Style standard info columns (cols 0 to baseColCount - 1)
+    for (let c = 0; c < baseColCount; c++) {
       const cellRef = XLSX.utils.encode_cell({ r, c });
       if (!ganttSheet[cellRef]) {
         ganttSheet[cellRef] = { t: 's', v: '' };
       }
 
-      const isStatusCol = c === 11;
-      const isProgressCol = c === 10;
-      const isMilestoneCol = c === 12;
-      const isNumCol = c === 0 || c === 7 || c === 8;
-      const isDateCol = c === 5 || c === 6;
+      const isStatusCol = c === 13;
+      const isProgressCol = c === 12;
+      const isMilestoneCol = c === 14;
+      const isNumCol = c === 0 || c === 9 || c === 10;
+      const isDateCol = c >= 5 && c <= 8;
+      const isActualStartCol = c === 7;
+      const isActualEndCol = c === 8;
 
       const cellStyle: any = {
         font: { sz: 9, color: { rgb: isChild ? '334155' : '0F172A' }, bold: !isChild },
@@ -721,12 +760,62 @@ export function exportTimelineGanttToExcel(
         }
       }
 
+      // Highlight Actual Start Date if different from Plan Start Date
+      if (isActualStartCol && actualStart && planStart && actualStart !== planStart) {
+        if (actualStart > planStart) {
+          // Started late (amber)
+          cellStyle.fill = { fgColor: { rgb: 'FEF3C7' } }; // Amber-100
+          cellStyle.font = { color: { rgb: '92400E' }, bold: true, sz: 9 };
+          cellStyle.border = {
+            top: { style: 'thin', color: { rgb: 'FCD34D' } },
+            bottom: { style: 'thin', color: { rgb: 'FCD34D' } },
+            left: { style: 'thin', color: { rgb: 'FCD34D' } },
+            right: { style: 'thin', color: { rgb: 'FCD34D' } }
+          };
+        } else {
+          // Started early (emerald)
+          cellStyle.fill = { fgColor: { rgb: 'D1FAE5' } }; // Emerald-100
+          cellStyle.font = { color: { rgb: '065F46' }, bold: true, sz: 9 };
+          cellStyle.border = {
+            top: { style: 'thin', color: { rgb: '6EE7B7' } },
+            bottom: { style: 'thin', color: { rgb: '6EE7B7' } },
+            left: { style: 'thin', color: { rgb: '6EE7B7' } },
+            right: { style: 'thin', color: { rgb: '6EE7B7' } }
+          };
+        }
+      }
+
+      // Highlight Actual End Date if different from Plan End Date
+      if (isActualEndCol && actualEnd && planEnd && actualEnd !== planEnd) {
+        if (actualEnd > planEnd) {
+          // Delayed (Rose-100)
+          cellStyle.fill = { fgColor: { rgb: 'FEE2E2' } }; // Rose-100
+          cellStyle.font = { color: { rgb: '991B1B' }, bold: true, sz: 9 };
+          cellStyle.border = {
+            top: { style: 'thin', color: { rgb: 'FCA5A5' } },
+            bottom: { style: 'thin', color: { rgb: 'FCA5A5' } },
+            left: { style: 'thin', color: { rgb: 'FCA5A5' } },
+            right: { style: 'thin', color: { rgb: 'FCA5A5' } }
+          };
+        } else {
+          // Early (Emerald-100)
+          cellStyle.fill = { fgColor: { rgb: 'D1FAE5' } }; // Emerald-100
+          cellStyle.font = { color: { rgb: '065F46' }, bold: true, sz: 9 };
+          cellStyle.border = {
+            top: { style: 'thin', color: { rgb: '6EE7B7' } },
+            bottom: { style: 'thin', color: { rgb: '6EE7B7' } },
+            left: { style: 'thin', color: { rgb: '6EE7B7' } },
+            right: { style: 'thin', color: { rgb: '6EE7B7' } }
+          };
+        }
+      }
+
       ganttSheet[cellRef].s = cellStyle;
     }
 
-    // Style Timeline Day Columns (col 13 onwards) - Matching Application Gantt Chart Colors
+    // Style Timeline Day Columns (col baseColCount onwards) - Matching Application Gantt Chart Colors
     days.forEach((d, dIdx) => {
-      const c = 13 + dIdx;
+      const c = baseColCount + dIdx;
       const cellRef = XLSX.utils.encode_cell({ r, c });
       if (!ganttSheet[cellRef]) {
         ganttSheet[cellRef] = { t: 's', v: '' };
@@ -849,8 +938,10 @@ export function exportTimelineGanttToExcel(
     { wch: 20 }, // Feature
     { wch: 20 }, // Sub Feature
     { wch: 35 }, // Details
-    { wch: 13 }, // Start Date
-    { wch: 13 }, // End Date
+    { wch: 14 }, // Plan Start Date
+    { wch: 14 }, // Plan End Date
+    { wch: 15 }, // Actual Start Date
+    { wch: 15 }, // Actual End Date
     { wch: 14 }, // Duration
     { wch: 11 }, // Mandays
     { wch: 24 }, // Assigned Resource
@@ -882,6 +973,7 @@ export function exportTimelineGanttToExcel(
   const { actualStart, actualEnd } = calculateProjectSchedule(activities, project.startDate, project.endDate);
   const actualStartStr = formatDate(actualStart, 'short') || '-';
   const actualEndStr = formatDate(actualEnd, 'short') || '-';
+  const projectVariance = getScheduleVariance(project.startDate, project.endDate, actualStart, actualEnd);
 
   const overviewRows = [
     { 'Attribute': 'Project Name', 'Value': project.name },
@@ -911,7 +1003,7 @@ export function exportTimelineGanttToExcel(
   ];
 
   // Style Overview Sheet Headers & Rows
-  overviewRows.forEach((_, rIdx) => {
+  overviewRows.forEach((rowItem, rIdx) => {
     const r = rIdx + 1;
     const refA = XLSX.utils.encode_cell({ r, c: 0 });
     const refB = XLSX.utils.encode_cell({ r, c: 1 });
@@ -928,8 +1020,27 @@ export function exportTimelineGanttToExcel(
       };
     }
     if (overviewSheet[refB]) {
+      let bFill = undefined;
+      let bFontColor = '0F172A';
+      let bBold = false;
+
+      if (rowItem.Attribute === 'Actual Schedule' && projectVariance.isDifferent) {
+        bBold = true;
+        if (projectVariance.status === 'delayed') {
+          bFill = { fgColor: { rgb: 'FEE2E2' } };
+          bFontColor = '991B1B';
+        } else if (projectVariance.status === 'early') {
+          bFill = { fgColor: { rgb: 'D1FAE5' } };
+          bFontColor = '065F46';
+        } else {
+          bFill = { fgColor: { rgb: 'FEF3C7' } };
+          bFontColor = '92400E';
+        }
+      }
+
       overviewSheet[refB].s = {
-        font: { sz: 10, color: { rgb: '0F172A' } },
+        font: { sz: 10, color: { rgb: bFontColor }, bold: bBold },
+        fill: bFill,
         border: {
           top: { style: 'thin', color: { rgb: 'CBD5E1' } },
           bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },

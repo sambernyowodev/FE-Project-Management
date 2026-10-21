@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useMemo, type ReactNode } from 'react'
 import {
   useReactTable,
   getCoreRowModel,
@@ -30,7 +30,7 @@ declare module '@tanstack/react-table' {
   interface ColumnMeta<TData extends RowData, TValue> {
     className?: string
     filterOptions?: (string | { label: string; value: string })[]
-    filterType?: 'text' | 'number' | 'date'
+    filterType?: 'text' | 'number' | 'date' | 'dateRange'
     filterDisabled?: boolean
     filterPlaceholder?: string
   }
@@ -111,9 +111,29 @@ export default function DataTable<T>({
   const isServerSide = totalItems !== undefined && onPageChange !== undefined
   const effectiveColumnFilters = externalColumnFilters ?? internalColumnFilters
 
+  const processedColumns = useMemo(() => {
+    return columns.map(col => {
+      if (col.meta?.filterType === 'dateRange' && !col.filterFn) {
+        return {
+          ...col,
+          filterFn: (row: any, columnId: string, value: { from?: string; to?: string }) => {
+            if (!value || (!value.from && !value.to)) return true
+            const rowVal = row.getValue(columnId)
+            if (!rowVal) return false
+            const dateStr = String(rowVal).split('T')[0]
+            if (value.from && dateStr < value.from) return false
+            if (value.to && dateStr > value.to) return false
+            return true
+          }
+        }
+      }
+      return col
+    })
+  }, [columns])
+
   const table = useReactTable({
     data,
-    columns,
+    columns: processedColumns,
     state: {
       sorting,
       columnFilters: effectiveColumnFilters,
@@ -398,6 +418,65 @@ export default function DataTable<T>({
                         return <option key={val} value={val}>{label}</option>
                       })}
                     </select>
+                  ) : meta?.filterType === 'dateRange' ? (
+                    <div className="relative flex items-center gap-1 w-full">
+                      <input
+                        type="date"
+                        value={((column.getFilterValue() as any)?.from) || ''}
+                        onChange={(e) => {
+                          const from = e.target.value || undefined
+                          const currentVal = (column.getFilterValue() as any) || {}
+                          let to = currentVal.to
+                          if (from && to && from > to) {
+                            to = from
+                          }
+                          const next = (from || to) ? { from, to } : undefined
+                          column.setFilterValue(next)
+                          if (!isServerSide) {
+                            setPagination(prev => ({ ...prev, pageIndex: 0 }))
+                          }
+                        }}
+                        onClick={(e) => (e.currentTarget as HTMLInputElement).showPicker?.()}
+                        title="Dari Tanggal"
+                        placeholder="Dari"
+                        className="w-1/2 px-1.5 py-1 text-[11px] rounded-md border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-1 focus:ring-primary text-on-background cursor-pointer"
+                      />
+                      <span className="text-[10px] text-secondary font-medium shrink-0">-</span>
+                      <input
+                        type="date"
+                        value={((column.getFilterValue() as any)?.to) || ''}
+                        min={((column.getFilterValue() as any)?.from) || undefined}
+                        onChange={(e) => {
+                          const to = e.target.value || undefined
+                          const currentVal = (column.getFilterValue() as any) || {}
+                          const from = currentVal.from
+                          const next = (from || to) ? { from, to } : undefined
+                          column.setFilterValue(next)
+                          if (!isServerSide) {
+                            setPagination(prev => ({ ...prev, pageIndex: 0 }))
+                          }
+                        }}
+                        onClick={(e) => (e.currentTarget as HTMLInputElement).showPicker?.()}
+                        title="Sampai Tanggal"
+                        placeholder="Sampai"
+                        className="w-1/2 px-1.5 py-1 text-[11px] rounded-md border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-1 focus:ring-primary text-on-background cursor-pointer"
+                      />
+                      {Boolean(column.getFilterValue()) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            column.setFilterValue(undefined)
+                            if (!isServerSide) {
+                              setPagination(prev => ({ ...prev, pageIndex: 0 }))
+                            }
+                          }}
+                          className="text-secondary hover:text-on-background cursor-pointer shrink-0 ml-0.5"
+                          title="Hapus filter rentang tanggal"
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
                   ) : (
                     <div className="relative">
                       <input

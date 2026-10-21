@@ -67,6 +67,13 @@ export function POFormPage() {
       return;
     }
 
+    if (formData.startDate && formData.endDate) {
+      if (new Date(formData.startDate) > new Date(formData.endDate)) {
+        alert('Tanggal Selesai PO tidak boleh lebih kecil dari Tanggal Mulai PO');
+        return;
+      }
+    }
+
     try {
       const payload = {
         poNumber: formData.poNumber,
@@ -298,7 +305,9 @@ export function POFormPage() {
                       name="endDate"
                       type="date"
                       value={formData.endDate}
+                      min={formData.startDate || undefined}
                       onChange={handleChange}
+                      onClick={(e) => e.currentTarget.showPicker?.()}
                       className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background text-on-background"
                     />
                   </div>

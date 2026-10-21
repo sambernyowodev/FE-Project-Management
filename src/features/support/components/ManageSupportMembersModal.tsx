@@ -115,6 +115,13 @@ export function ManageSupportMembersModal({ isOpen, onClose, ticketId, assignees
       return;
     }
 
+    if (startDate && endDate) {
+      if (new Date(startDate) > new Date(endDate)) {
+        setError('Tanggal Selesai Penugasan Member tidak boleh lebih kecil dari Tanggal Mulai Penugasan');
+        return;
+      }
+    }
+
     const payload: any = {
       userId: selectedUserId,
       roleId: selectedRoleId || undefined,
@@ -404,6 +411,7 @@ export function ManageSupportMembersModal({ isOpen, onClose, ticketId, assignees
                   <input
                     type="date"
                     value={endDate}
+                    min={startDate || undefined}
                     onChange={(e) => setEndDate(e.target.value)}
                     onClick={(e) => e.currentTarget.showPicker?.()}
                     className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"

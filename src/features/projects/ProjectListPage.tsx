@@ -222,14 +222,27 @@ export function ProjectListPage() {
     },
     {
       id: 'startDate',
-      header: 'Date',
-      accessorKey: 'startDate',
-      meta: {
-        filterType: 'date',
+      header: 'Jadwal Plan',
+      accessorFn: (row) => {
+        if (!row.startDate && !row.endDate) return '-';
+        return `${formatDate(row.startDate, 'short')} - ${formatDate(row.endDate, 'short')}`;
       },
-      cell: ({ row }) => (
-        <span className="text-secondary">{formatDate(row.original.startDate, 'short')}</span>
-      ),
+      meta: {
+        filterType: 'dateRange',
+      },
+      cell: ({ row }) => {
+        const hasDate = Boolean(row.original.startDate || row.original.endDate);
+        if (!hasDate) return <span className="text-secondary/50 text-xs">-</span>;
+
+        return (
+          <div className="flex items-center gap-1.5 text-xs text-secondary whitespace-nowrap" title="Jadwal Kesepakatan Awal">
+            <Calendar className="w-3.5 h-3.5 text-secondary/70 shrink-0" />
+            <span className="font-medium">
+              {formatDate(row.original.startDate, 'short')} - {formatDate(row.original.endDate, 'short')}
+            </span>
+          </div>
+        );
+      },
     },
     {
       id: 'actualMandays',

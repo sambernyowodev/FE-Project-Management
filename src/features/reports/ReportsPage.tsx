@@ -637,8 +637,14 @@ export function ReportsPage() {
                         <input
                           type="date"
                           value={projectStartDate}
-                          onChange={(e) => setProjectStartDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          onChange={(e) => {
+                            setProjectStartDate(e.target.value);
+                            if (projectEndDate && e.target.value && e.target.value > projectEndDate) {
+                              setProjectEndDate(e.target.value);
+                            }
+                          }}
+                          onClick={(e) => e.currentTarget.showPicker?.()}
+                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
@@ -646,8 +652,10 @@ export function ReportsPage() {
                         <input
                           type="date"
                           value={projectEndDate}
+                          min={projectStartDate || undefined}
                           onChange={(e) => setProjectEndDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          onClick={(e) => e.currentTarget.showPicker?.()}
+                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
@@ -1025,8 +1033,14 @@ export function ReportsPage() {
                         <input
                           type="date"
                           value={supportStartDate}
-                          onChange={(e) => setSupportStartDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          onChange={(e) => {
+                            setSupportStartDate(e.target.value);
+                            if (supportEndDate && e.target.value && e.target.value > supportEndDate) {
+                              setSupportEndDate(e.target.value);
+                            }
+                          }}
+                          onClick={(e) => e.currentTarget.showPicker?.()}
+                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
@@ -1034,8 +1048,10 @@ export function ReportsPage() {
                         <input
                           type="date"
                           value={supportEndDate}
+                          min={supportStartDate || undefined}
                           onChange={(e) => setSupportEndDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          onClick={(e) => e.currentTarget.showPicker?.()}
+                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
