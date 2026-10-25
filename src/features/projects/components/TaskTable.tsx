@@ -52,6 +52,8 @@ export function TaskTable({
   };
 
   const startInlineEdit = (activity: ProjectActivity) => {
+    const hasChildren = activities.some(a => a.parentId === activity.id);
+    if (hasChildren) return;
     setEditingProgressId(activity.id);
     setTempProgress(String(activity.progressPct || 0));
   };
@@ -76,24 +78,24 @@ export function TaskTable({
 
 
   return (
-    <div className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm overflow-hidden flex flex-col">
-      <div className="px-6 py-4 border-b border-outline-variant bg-surface-container-low flex justify-between items-center">
+    <div className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm overflow-hidden flex flex-col h-[600px]">
+      <div className="px-6 py-4 border-b border-outline-variant bg-surface-container-low flex justify-between items-center shrink-0">
         <h3 className="font-bold text-on-background">Daftar Aktivitas & Tahapan</h3>
         <span className="text-xs text-secondary font-medium">{activities.length} Aktivitas Terinput</span>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-auto flex-1 relative">
         <table className="w-full text-left border-collapse min-w-[980px]">
-          <thead>
-            <tr className="border-b border-outline-variant bg-surface-container-low/50">
-              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[24%]">Aktivitas / Task</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider">Phase</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[7%] text-center">Mandays</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[210px] min-w-[210px] max-w-[210px]">Jadwal Rencana</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[210px] min-w-[210px] max-w-[210px]">Jadwal Actual</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider">Resource</th>
-              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[13%]">Progress</th>
-              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider text-right w-[10%]">Aksi</th>
+          <thead className="sticky top-0 z-10 shadow-xs">
+            <tr className="border-b border-outline-variant bg-surface-container-low">
+              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[24%] bg-surface-container-low">Aktivitas / Task</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider bg-surface-container-low">Phase</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[7%] text-center bg-surface-container-low">Mandays</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[210px] min-w-[210px] max-w-[210px] bg-surface-container-low">Jadwal Rencana</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[210px] min-w-[210px] max-w-[210px] bg-surface-container-low">Jadwal Actual</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider bg-surface-container-low">Resource</th>
+              <th className="px-4 py-3 text-xs font-bold text-secondary uppercase tracking-wider w-[13%] bg-surface-container-low">Progress</th>
+              <th className="px-6 py-3 text-xs font-bold text-secondary uppercase tracking-wider text-right w-[10%] bg-surface-container-low">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant">
@@ -107,6 +109,8 @@ export function TaskTable({
               sortedActivities.map((act) => {
                 const isChild = Boolean(act.parentId);
                 const isMilestone = act.isMilestone;
+                const subtasks = activities.filter(a => a.parentId === act.id);
+                const hasChildren = subtasks.length > 0;
                 
                 return (
                   <tr 
@@ -127,9 +131,16 @@ export function TaskTable({
                           </div>
                         ) : null}
                         <div className="flex flex-col">
-                          <span className={`text-sm ${isChild ? 'text-on-background' : 'text-on-background font-bold'}`}>
-                            {act.activityName}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-sm ${isChild ? 'text-on-background' : 'text-on-background font-bold'}`}>
+                              {act.activityName}
+                            </span>
+                            {hasChildren && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 shrink-0">
+                                Parent
+                              </span>
+                            )}
+                          </div>
                           {act.feature && (
                             <span className="text-[10px] text-secondary font-medium mt-0.5">
                               Modul: {act.feature} {act.subFeature ? `› ${act.subFeature}` : ''}
@@ -148,6 +159,15 @@ export function TaskTable({
                     <td className="px-4 py-4 text-center text-sm font-mono text-on-surface-variant">
                       {isMilestone ? (
                         <span className="text-secondary text-xs">-</span>
+                      ) : hasChildren ? (
+                        <div className="flex flex-col items-center justify-center" title={`Otomatis dihitung dari ${subtasks.length} sub-task`}>
+                          <span className="font-bold text-on-background">
+                            {act.mandays !== undefined ? Math.round(Number(act.mandays)) : '0'}
+                          </span>
+                          <span className="text-[9px] font-medium text-primary bg-primary/10 px-1 rounded whitespace-nowrap">
+                            ∑ {subtasks.length} subtask
+                          </span>
+                        </div>
                       ) : (
                         act.mandays !== undefined ? Math.round(Number(act.mandays)) : '0'
                       )}
@@ -221,7 +241,9 @@ export function TaskTable({
 
                     {/* Resource Column */}
                     <td className="px-4 py-4">
-                      {act.assignedToId ? (
+                      {hasChildren ? (
+                        <span className="text-xs text-secondary/50 font-normal italic" title="Parent task sebagai ringkasan (penugasan pada sub-task)">-</span>
+                      ) : act.assignedToId ? (
                         <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-medium">
                           <User className="w-3.5 h-3.5 text-secondary shrink-0" />
                           <span className="truncate max-w-[120px]">{getMemberName(act.assignedToId)}</span>
@@ -233,7 +255,30 @@ export function TaskTable({
 
                     {/* Progress Column */}
                     <td className="px-4 py-4">
-                      {editingProgressId === act.id ? (
+                      {hasChildren ? (
+                        /* Parent task progress is read-only and computed from subtasks */
+                        <div 
+                          className="flex items-center gap-2"
+                          title={`Progress otomatis dikalkulasi dari ${subtasks.length} sub-task`}
+                        >
+                          <div className="w-16 bg-surface-container-high rounded-full h-1.5 overflow-hidden">
+                            <div 
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                act.progressPct === 100 ? 'bg-emerald-500' : 'bg-primary'
+                              }`} 
+                              style={{ width: `${act.progressPct || 0}%` }}
+                            ></div>
+                          </div>
+                          <span className={`text-xs font-bold font-mono ${
+                            act.progressPct === 100 ? 'text-emerald-600' : 'text-on-background'
+                          }`}>
+                            {act.progressPct || 0}%
+                          </span>
+                          <span className="text-[9px] font-medium text-secondary/70 bg-surface-container-high px-1 rounded">
+                            auto
+                          </span>
+                        </div>
+                      ) : editingProgressId === act.id ? (
                         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="number"

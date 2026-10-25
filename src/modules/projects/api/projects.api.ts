@@ -8,9 +8,13 @@ import { withAuditCreated, withAuditUpdated } from '@/shared/utils/audit';
 const mapProject = (p: any): Project => {
   const poProject = p.po_projects && p.po_projects.length > 0 ? p.po_projects[0] : null;
   const activities = p.project_activities || [];
-  const progressPct = calculateProjectProgress(activities);
+  const rootActivities = activities.filter((a: any) => !a.parent_id);
+  const progressPct = calculateProjectProgress(rootActivities.length > 0 ? rootActivities : activities);
   const { actualStart, actualEnd } = calculateProjectSchedule(activities, p.start_date, p.end_date);
-  const actualMandays = activities.reduce((acc: number, curr: any) => acc + Math.round(Number(curr.mandays) || 0), 0);
+  const actualMandays = (rootActivities.length > 0 ? rootActivities : activities).reduce(
+    (acc: number, curr: any) => acc + Math.round(Number(curr.mandays) || 0),
+    0
+  );
 
   return {
     ...p,

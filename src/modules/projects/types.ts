@@ -48,3 +48,85 @@ export type UpdateProject = Partial<CreateProject>;
 
 export type CreateProjectActivity = Schema<'CreateProjectActivityDto'>;
 export type UpdateProjectActivity = Partial<CreateProjectActivity>;
+
+// ==========================================
+// Minutes of Meeting (MoM) Types
+// ==========================================
+export interface MoMParticipant {
+  name: string;
+  email?: string;
+  organization?: string;
+  role?: string;
+  isExternal?: boolean;
+  attendanceStatus: 'ATTENDED' | 'ABSENT' | 'OPTIONAL';
+}
+
+export interface MoMItem {
+  id: string;
+  type: 'DISCUSSION' | 'DECISION' | 'ACTION_ITEM' | 'NOTE';
+  topic?: string;
+  content: string;
+  pic?: string;
+  dueDate?: string;
+  status?: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+}
+
+export interface MoMAttachment {
+  id: string;
+  name: string;
+  url: string;
+  type?: string;
+  size?: number;
+  caption?: string;
+  uploadedAt: string;
+}
+
+export interface ProjectMoM {
+  id: string;
+  projectId: string;
+  title: string;
+  meetingDate: string;
+  location?: string | null;
+  meetingLink?: string | null;
+  summary?: string | null;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  participants: MoMParticipant[];
+  items: MoMItem[];
+  attachments: MoMAttachment[];
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CreateProjectMoMPayload = Omit<ProjectMoM, 'id' | 'createdAt' | 'updatedAt'>;
+export type UpdateProjectMoMPayload = Partial<CreateProjectMoMPayload>;
+
+// ==========================================
+// SIT & UT Test Cases Types
+// ==========================================
+export interface ProjectTestCase {
+  id: string;
+  projectId: string;
+  sprintName?: string;
+  crqNumber?: string;
+  scenarioId: string;
+  testCaseId: string;
+  keyFeature: string;
+  scenario: string;
+  testType: 'Positive' | 'Negative';
+  role?: string;
+  precondition?: string;
+  step: string;
+  expectedResult: string;
+  actualResult?: string;
+  status: 'Untested' | 'Passed' | 'Failed' | 'Blocker';
+  planExecutionTime?: string | null;
+  actualExecutionTime?: string | null;
+  sortOrder?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type CreateProjectTestCasePayload = Omit<ProjectTestCase, 'id' | 'createdAt' | 'updatedAt'>;
+export type UpdateProjectTestCasePayload = Partial<CreateProjectTestCasePayload>;
+

@@ -13,22 +13,106 @@ export interface ActivityCalculationItem {
   actual_start?: string | null;
   actualEnd?: string | null;
   actual_end?: string | null;
+  parentId?: string | null;
+  parent_id?: string | null;
+}
+
+export interface ParentRollupMetrics {
+  mandays: number;
+  progressPct: number;
+  startDate: string | null;
+  endDate: string | null;
+  actualStart: string | null;
+  actualEnd: string | null;
+  durationDays: number;
+}
+
+/**
+ * Calculates aggregated rollup metrics for a parent task based on its subtasks.
+ */
+export function calculateParentRollupMetrics(subtasks: ActivityCalculationItem[]): ParentRollupMetrics {
+  if (!subtasks || subtasks.length === 0) {
+    return {
+      mandays: 0,
+      progressPct: 0,
+      startDate: null,
+      endDate: null,
+      actualStart: null,
+      actualEnd: null,
+      durationDays: 0,
+    };
+  }
+
+  const totalMandays = subtasks.reduce((sum, curr) => sum + Math.round(Number(curr.mandays) || 0), 0);
+
+  let progressPct = 0;
+  if (totalMandays > 0) {
+    const weightedSum = subtasks.reduce((sum, curr) => {
+      const pct = Number(curr.progressPct ?? curr.progress_pct ?? 0);
+      const md = Math.round(Number(curr.mandays) || 0);
+      return sum + (pct * md);
+    }, 0);
+    progressPct = Math.round(weightedSum / totalMandays);
+  } else {
+    const avgSum = subtasks.reduce((sum, curr) => {
+      const pct = Number(curr.progressPct ?? curr.progress_pct ?? 0);
+      return sum + pct;
+    }, 0);
+    progressPct = Math.round(avgSum / subtasks.length);
+  }
+
+  const validStartDates = subtasks
+    .map(a => a.startDate || a.start_date)
+    .filter(Boolean) as string[];
+  const validEndDates = subtasks
+    .map(a => a.endDate || a.end_date)
+    .filter(Boolean) as string[];
+
+  const validActualStarts = subtasks
+    .map(a => a.actualStart || a.actual_start || a.startDate || a.start_date)
+    .filter(Boolean) as string[];
+  const validActualEnds = subtasks
+    .map(a => a.actualEnd || a.actual_end || a.endDate || a.end_date)
+    .filter(Boolean) as string[];
+
+  const startDate = validStartDates.length > 0 ? [...validStartDates].sort()[0] : null;
+  const endDate = validEndDates.length > 0 ? [...validEndDates].sort().reverse()[0] : null;
+
+  const actualStart = validActualStarts.length > 0 ? [...validActualStarts].sort()[0] : (startDate || null);
+  const actualEnd = validActualEnds.length > 0 ? [...validActualEnds].sort().reverse()[0] : (endDate || null);
+
+  const durationDays = (startDate && endDate) ? calculateCalendarDays(startDate, endDate) : 0;
+
+  return {
+    mandays: totalMandays,
+    progressPct: Math.min(100, Math.max(0, progressPct)),
+    startDate,
+    endDate,
+    actualStart,
+    actualEnd,
+    durationDays,
+  };
 }
 
 /**
  * Calculates overall project progress percentage based on its activities.
  * Uses mandays-weighted progress if mandays are entered; otherwise uses average progress.
+ * Automatically filters to root activities (activities without parent) to prevent double counting subtasks.
  */
 export function calculateProjectProgress(activities?: ActivityCalculationItem[] | null): number {
   if (!activities || activities.length === 0) return 0;
 
-  const totalMandays = activities.reduce((acc, curr) => {
+  // Filter only root activities (activities without parent) to avoid double counting subtasks
+  const rootActivities = activities.filter(a => !a.parentId && !a.parent_id);
+  const targetActivities = rootActivities.length > 0 ? rootActivities : activities;
+
+  const totalMandays = targetActivities.reduce((acc, curr) => {
     const md = Math.round(Number(curr.mandays) || 0);
     return acc + md;
   }, 0);
 
   if (totalMandays > 0) {
-    const weightedProgress = activities.reduce((acc, curr) => {
+    const weightedProgress = targetActivities.reduce((acc, curr) => {
       const pct = Number(curr.progressPct ?? curr.progress_pct ?? 0);
       const md = Math.round(Number(curr.mandays) || 0);
       return acc + (pct * md);
@@ -36,10 +120,10 @@ export function calculateProjectProgress(activities?: ActivityCalculationItem[] 
     return Math.round((weightedProgress / totalMandays) * 10) / 10;
   }
 
-  const avgProgress = activities.reduce((acc, curr) => {
+  const avgProgress = targetActivities.reduce((acc, curr) => {
     const pct = Number(curr.progressPct ?? curr.progress_pct ?? 0);
     return acc + pct;
-  }, 0) / activities.length;
+  }, 0) / targetActivities.length;
 
   return Math.round(avgProgress * 10) / 10;
 }

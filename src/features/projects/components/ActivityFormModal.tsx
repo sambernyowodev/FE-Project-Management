@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Save, CheckSquare, AlertCircle } from 'lucide-react';
+import { X, Save, CheckSquare, AlertCircle, Layers } from 'lucide-react';
 import {
   useCreateProjectActivity,
   useUpdateProjectActivity
@@ -11,7 +11,8 @@ import {
   calculateWorkingMandays,
   calculateCalendarDays,
   isNationalHoliday,
-  createHolidayMap
+  createHolidayMap,
+  calculateParentRollupMetrics
 } from '@/shared/lib/project-calculations';
 import type { ProjectActivity } from '@/modules/projects/types';
 import { ProjectPhase } from '@/shared/constants/enums';
@@ -66,33 +67,62 @@ export function ActivityFormModal({
 
   const [error, setError] = useState('');
 
+  const subtasksOfThisActivity = useMemo(() => {
+    if (!activity) return [];
+    return activities.filter(a => a.parentId === activity.id);
+  }, [activity, activities]);
+  const hasSubtasks = subtasksOfThisActivity.length > 0;
+
   useEffect(() => {
     if (isOpen) {
       setError('');
       if (activity) {
-        const calDays = (activity.startDate && activity.endDate)
-          ? calculateCalendarDays(activity.startDate, activity.endDate)
-          : (activity.durationDays !== undefined ? activity.durationDays : '');
+        if (hasSubtasks) {
+          const rollup = calculateParentRollupMetrics(subtasksOfThisActivity);
+          setFormData({
+            activityName: activity.activityName || '',
+            description: activity.description || '',
+            feature: activity.feature || '',
+            subFeature: activity.subFeature || '',
+            details: activity.details || '',
+            durationDays: rollup.durationDays > 0 ? String(rollup.durationDays) : '',
+            mandays: String(rollup.mandays),
+            startDate: rollup.startDate ? formatDateInput(rollup.startDate) : (activity.startDate ? formatDateInput(activity.startDate) : ''),
+            endDate: rollup.endDate ? formatDateInput(rollup.endDate) : (activity.endDate ? formatDateInput(activity.endDate) : ''),
+            actualStart: rollup.actualStart ? formatDateInput(rollup.actualStart) : (activity.actualStart ? formatDateInput(activity.actualStart) : ''),
+            actualEnd: rollup.actualEnd ? formatDateInput(rollup.actualEnd) : (activity.actualEnd ? formatDateInput(activity.actualEnd) : ''),
+            progressPct: String(rollup.progressPct),
+            phase: activity.phase || 'DEVELOPMENT',
+            assignedToId: '', // Parent task is a summary container, assignment is on subtasks
+            parentId: '', // Parent task cannot have a parent
+            isMilestone: activity.isMilestone || false,
+            sortOrder: String(activity.sortOrder || 0)
+          });
+        } else {
+          const calDays = (activity.startDate && activity.endDate)
+            ? calculateCalendarDays(activity.startDate, activity.endDate)
+            : (activity.durationDays !== undefined ? activity.durationDays : '');
 
-        setFormData({
-          activityName: activity.activityName || '',
-          description: activity.description || '',
-          feature: activity.feature || '',
-          subFeature: activity.subFeature || '',
-          details: activity.details || '',
-          durationDays: calDays !== '' ? String(calDays) : '',
-          mandays: activity.mandays !== undefined ? String(activity.mandays) : '',
-          startDate: activity.startDate ? formatDateInput(activity.startDate) : '',
-          endDate: activity.endDate ? formatDateInput(activity.endDate) : '',
-          actualStart: activity.actualStart ? formatDateInput(activity.actualStart) : (activity.startDate ? formatDateInput(activity.startDate) : ''),
-          actualEnd: activity.actualEnd ? formatDateInput(activity.actualEnd) : (activity.endDate ? formatDateInput(activity.endDate) : ''),
-          progressPct: String(activity.progressPct || 0),
-          phase: activity.phase || 'DEVELOPMENT',
-          assignedToId: activity.assignedToId ? String(activity.assignedToId) : '',
-          parentId: activity.parentId ? String(activity.parentId) : '',
-          isMilestone: activity.isMilestone || false,
-          sortOrder: String(activity.sortOrder || 0)
-        });
+          setFormData({
+            activityName: activity.activityName || '',
+            description: activity.description || '',
+            feature: activity.feature || '',
+            subFeature: activity.subFeature || '',
+            details: activity.details || '',
+            durationDays: calDays !== '' ? String(calDays) : '',
+            mandays: activity.mandays !== undefined ? String(activity.mandays) : '',
+            startDate: activity.startDate ? formatDateInput(activity.startDate) : '',
+            endDate: activity.endDate ? formatDateInput(activity.endDate) : '',
+            actualStart: activity.actualStart ? formatDateInput(activity.actualStart) : (activity.startDate ? formatDateInput(activity.startDate) : ''),
+            actualEnd: activity.actualEnd ? formatDateInput(activity.actualEnd) : (activity.endDate ? formatDateInput(activity.endDate) : ''),
+            progressPct: String(activity.progressPct || 0),
+            phase: activity.phase || 'DEVELOPMENT',
+            assignedToId: activity.assignedToId ? String(activity.assignedToId) : '',
+            parentId: activity.parentId ? String(activity.parentId) : '',
+            isMilestone: activity.isMilestone || false,
+            sortOrder: String(activity.sortOrder || 0)
+          });
+        }
       } else {
         setFormData({
           activityName: '',
@@ -115,7 +145,7 @@ export function ActivityFormModal({
         });
       }
     }
-  }, [isOpen, activity, parentId, activities]);
+  }, [isOpen, activity, parentId, activities, hasSubtasks, subtasksOfThisActivity]);
 
   const startHoliday = useMemo(() => isNationalHoliday(formData.startDate, holidayMap), [formData.startDate, holidayMap]);
   const endHoliday = useMemo(() => isNationalHoliday(formData.endDate, holidayMap), [formData.endDate, holidayMap]);
@@ -197,9 +227,9 @@ export function ActivityFormModal({
       actualEnd: formData.actualEnd || formData.endDate || undefined,
       progressPct: Math.round(Number(formData.progressPct)),
       phase: formData.phase,
-      assignedToId: formData.assignedToId || null,
-      parentId: formData.parentId || null,
-      isMilestone: formData.isMilestone,
+      assignedToId: hasSubtasks ? null : (formData.assignedToId || null),
+      parentId: hasSubtasks ? null : (formData.parentId || null),
+      isMilestone: hasSubtasks ? false : formData.isMilestone,
       sortOrder: Math.round(Number(formData.sortOrder))
     };
 
@@ -271,6 +301,18 @@ export function ActivityFormModal({
             </div>
           )}
 
+          {hasSubtasks && (
+            <div className="p-3 bg-primary/10 border border-primary/20 rounded-xl flex items-start gap-2.5 text-xs text-primary">
+              <Layers className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Task ini merupakan Parent Task ({subtasksOfThisActivity.length} sub-task terdaftar)</p>
+                <p className="text-secondary mt-0.5">
+                  Nilai Mandays, Progres, dan Jadwal dihitung otomatis dari sub-task di bawahnya. Penugasan resource dilakukan pada level sub-task.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Activity Name */}
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-semibold text-on-background">Nama Aktivitas / Task *</label>
@@ -292,14 +334,22 @@ export function ActivityFormModal({
               <select
                 name="parentId"
                 value={formData.parentId}
+                disabled={hasSubtasks}
                 onChange={handleChange}
-                className="w-full px-4 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-medium"
+                className={`w-full px-4 py-2 border rounded-lg text-sm font-medium ${
+                  hasSubtasks
+                    ? 'border-outline-variant bg-surface-container-high/50 text-secondary cursor-not-allowed'
+                    : 'border-outline-variant bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary'
+                }`}
               >
                 <option value="">-- Main Activity (Root Level) --</option>
                 {parentOptions.map(act => (
                   <option key={act.id} value={act.id}>{act.activityName}</option>
                 ))}
               </select>
+              {hasSubtasks && (
+                <span className="text-[10px] text-secondary">Aktivitas parent tidak dapat dipindahkan ke parent lain.</span>
+              )}
             </div>
 
             {/* Phase */}
@@ -368,18 +418,24 @@ export function ActivityFormModal({
                     Libur: {startHoliday.name}
                   </span>
                 )}
+                {hasSubtasks && (
+                  <span className="text-[10px] text-secondary font-medium">(Otomatis dari sub-task)</span>
+                )}
               </label>
               <input
                 type="date"
                 name="startDate"
                 value={formData.startDate}
+                disabled={hasSubtasks}
                 onChange={handleChange}
-                onClick={(e) => e.currentTarget.showPicker?.()}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.(); }}
-                className={`w-full px-4 py-2 border rounded-lg text-sm bg-background focus:outline-none focus:ring-2 transition-all cursor-pointer ${
-                  startHoliday
-                    ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500'
-                    : 'border-outline-variant focus:ring-primary/20 focus:border-primary'
+                onClick={(e) => !hasSubtasks && e.currentTarget.showPicker?.()}
+                onKeyDown={(e) => { if (!hasSubtasks && (e.key === 'Enter' || e.key === ' ')) e.currentTarget.showPicker?.(); }}
+                className={`w-full px-4 py-2 border rounded-lg text-sm transition-all ${
+                  hasSubtasks
+                    ? 'border-outline-variant bg-surface-container-high/50 text-secondary cursor-not-allowed'
+                    : startHoliday
+                    ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500 bg-background cursor-pointer'
+                    : 'border-outline-variant focus:ring-primary/20 focus:border-primary bg-background cursor-pointer'
                 }`}
               />
             </div>
@@ -393,19 +449,25 @@ export function ActivityFormModal({
                     Libur: {endHoliday.name}
                   </span>
                 )}
+                {hasSubtasks && (
+                  <span className="text-[10px] text-secondary font-medium">(Otomatis dari sub-task)</span>
+                )}
               </label>
               <input
                 type="date"
                 name="endDate"
                 value={formData.endDate}
+                disabled={hasSubtasks}
                 min={formData.startDate || undefined}
                 onChange={handleChange}
-                onClick={(e) => e.currentTarget.showPicker?.()}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.(); }}
-                className={`w-full px-4 py-2 border rounded-lg text-sm bg-background focus:outline-none focus:ring-2 transition-all cursor-pointer ${
-                  endHoliday
-                    ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500'
-                    : 'border-outline-variant focus:ring-primary/20 focus:border-primary'
+                onClick={(e) => !hasSubtasks && e.currentTarget.showPicker?.()}
+                onKeyDown={(e) => { if (!hasSubtasks && (e.key === 'Enter' || e.key === ' ')) e.currentTarget.showPicker?.(); }}
+                className={`w-full px-4 py-2 border rounded-lg text-sm transition-all ${
+                  hasSubtasks
+                    ? 'border-outline-variant bg-surface-container-high/50 text-secondary cursor-not-allowed'
+                    : endHoliday
+                    ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500 bg-background cursor-pointer'
+                    : 'border-outline-variant focus:ring-primary/20 focus:border-primary bg-background cursor-pointer'
                 }`}
               />
             </div>
@@ -415,7 +477,9 @@ export function ActivityFormModal({
           <div className="p-3.5 bg-surface-container-low/60 rounded-xl border border-outline-variant/60 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-primary uppercase tracking-wider">Jadwal Aktual (Actual)</span>
-              <span className="text-[11px] text-secondary">Default sama dengan Plan, dapat diedit terpisah</span>
+              <span className="text-[11px] text-secondary">
+                {hasSubtasks ? 'Otomatis mengikuti rentang aktual sub-task' : 'Default sama dengan Plan, dapat diedit terpisah'}
+              </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Start Date (Actual) */}
@@ -427,18 +491,24 @@ export function ActivityFormModal({
                       Libur: {actualStartHoliday.name}
                     </span>
                   )}
+                  {hasSubtasks && (
+                    <span className="text-[10px] text-secondary font-medium">(Otomatis)</span>
+                  )}
                 </label>
                 <input
                   type="date"
                   name="actualStart"
                   value={formData.actualStart}
+                  disabled={hasSubtasks}
                   onChange={handleChange}
-                  onClick={(e) => e.currentTarget.showPicker?.()}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.(); }}
-                  className={`w-full px-4 py-2 border rounded-lg text-sm bg-background focus:outline-none focus:ring-2 transition-all cursor-pointer ${
-                    actualStartHoliday
-                      ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500'
-                      : 'border-outline-variant focus:ring-primary/20 focus:border-primary'
+                  onClick={(e) => !hasSubtasks && e.currentTarget.showPicker?.()}
+                  onKeyDown={(e) => { if (!hasSubtasks && (e.key === 'Enter' || e.key === ' ')) e.currentTarget.showPicker?.(); }}
+                  className={`w-full px-4 py-2 border rounded-lg text-sm transition-all ${
+                    hasSubtasks
+                      ? 'border-outline-variant bg-surface-container-high/50 text-secondary cursor-not-allowed'
+                      : actualStartHoliday
+                      ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500 bg-background cursor-pointer'
+                      : 'border-outline-variant focus:ring-primary/20 focus:border-primary bg-background cursor-pointer'
                   }`}
                 />
               </div>
@@ -452,19 +522,25 @@ export function ActivityFormModal({
                       Libur: {actualEndHoliday.name}
                     </span>
                   )}
+                  {hasSubtasks && (
+                    <span className="text-[10px] text-secondary font-medium">(Otomatis)</span>
+                  )}
                 </label>
                 <input
                   type="date"
                   name="actualEnd"
                   value={formData.actualEnd}
+                  disabled={hasSubtasks}
                   min={formData.actualStart || undefined}
                   onChange={handleChange}
-                  onClick={(e) => e.currentTarget.showPicker?.()}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.(); }}
-                  className={`w-full px-4 py-2 border rounded-lg text-sm bg-background focus:outline-none focus:ring-2 transition-all cursor-pointer ${
-                    actualEndHoliday
-                      ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500'
-                      : 'border-outline-variant focus:ring-primary/20 focus:border-primary'
+                  onClick={(e) => !hasSubtasks && e.currentTarget.showPicker?.()}
+                  onKeyDown={(e) => { if (!hasSubtasks && (e.key === 'Enter' || e.key === ' ')) e.currentTarget.showPicker?.(); }}
+                  className={`w-full px-4 py-2 border rounded-lg text-sm transition-all ${
+                    hasSubtasks
+                      ? 'border-outline-variant bg-surface-container-high/50 text-secondary cursor-not-allowed'
+                      : actualEndHoliday
+                      ? 'border-red-500/60 focus:ring-red-500/20 focus:border-red-500 bg-background cursor-pointer'
+                      : 'border-outline-variant focus:ring-primary/20 focus:border-primary bg-background cursor-pointer'
                   }`}
                 />
               </div>
@@ -493,43 +569,64 @@ export function ActivityFormModal({
             <div className="flex flex-col gap-1.5">
               <div className="flex justify-between items-center">
                 <label className="text-sm font-semibold text-on-background">Mandays (Hari Kerja)</label>
-                <span className="text-[10px] text-secondary font-medium">(Exclude Weekend & Libur)</span>
+                <span className="text-[10px] text-secondary font-medium">
+                  {hasSubtasks ? '(Otomatis dari total sub-task)' : '(Exclude Weekend & Libur)'}
+                </span>
               </div>
               <input
                 type="number"
                 name="mandays"
                 min="0"
                 step="1"
+                disabled={hasSubtasks}
                 value={formData.mandays}
                 onChange={handleChange}
-                className="w-full px-4 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-semibold text-primary"
+                className={`w-full px-4 py-2 border rounded-lg text-sm font-semibold text-primary ${
+                  hasSubtasks
+                    ? 'border-outline-variant bg-surface-container-high/50 text-secondary cursor-not-allowed'
+                    : 'border-outline-variant bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary'
+                }`}
                 placeholder="e.g. 3"
               />
             </div>
 
             {/* Assigned Resource */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-semibold text-on-background">Resource yang Ditugaskan</label>
+              <label className="text-sm font-semibold text-on-background flex justify-between items-center">
+                <span>Resource yang Ditugaskan</span>
+                {hasSubtasks && <span className="text-[10px] text-secondary font-medium">(Penugasan di Sub-task)</span>}
+              </label>
               <select
                 name="assignedToId"
+                disabled={hasSubtasks}
                 value={formData.assignedToId}
                 onChange={handleChange}
-                className="w-full px-4 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className={`w-full px-4 py-2 border rounded-lg text-sm ${
+                  hasSubtasks
+                    ? 'border-outline-variant bg-surface-container-high/50 text-secondary cursor-not-allowed'
+                    : 'border-outline-variant bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary'
+                }`}
               >
-                <option value="">-- Belum Ditugaskan --</option>
-                {Array.from(new Map(members.map(m => [m.memberId, m])).values())
-                  .filter(member => member.user?.isActive !== false)
-                  .map(member => {
-                    const roleName = member.role?.name || 'Resource';
-                    const userName = member.user?.fullName || member.user?.name || `Member ID: ${member.memberId}`;
-                    const workload = workloadMap[member.memberId];
-                    const workloadLabel = workload?.workloadLabel || 'Idle';
-                    return (
-                      <option key={member.memberId} value={member.memberId}>
-                        {userName} ({roleName}) — [{workloadLabel}]
-                      </option>
-                    );
-                  })}
+                {hasSubtasks ? (
+                  <option value="">-- Parent Task (Penugasan di Sub-task) --</option>
+                ) : (
+                  <>
+                    <option value="">-- Belum Ditugaskan --</option>
+                    {Array.from(new Map(members.map(m => [m.memberId, m])).values())
+                      .filter(member => member.user?.isActive !== false)
+                      .map(member => {
+                        const roleName = member.role?.name || 'Resource';
+                        const userName = member.user?.fullName || member.user?.name || `Member ID: ${member.memberId}`;
+                        const workload = workloadMap[member.memberId];
+                        const workloadLabel = workload?.workloadLabel || 'Idle';
+                        return (
+                          <option key={member.memberId} value={member.memberId}>
+                            {userName} ({roleName}) — [{workloadLabel}]
+                          </option>
+                        );
+                      })}
+                  </>
+                )}
               </select>
             </div>
 
@@ -537,16 +634,23 @@ export function ActivityFormModal({
             <div className="flex flex-col gap-1.5">
               <div className="flex justify-between items-center">
                 <label className="text-sm font-semibold text-on-background">Progress</label>
-                <span className="text-xs font-bold text-primary">{formData.progressPct}%</span>
+                <span className="text-xs font-bold text-primary">
+                  {formData.progressPct}% {hasSubtasks && '(Otomatis dari sub-task)'}
+                </span>
               </div>
               <input
                 type="range"
                 name="progressPct"
                 min="0"
                 max="100"
+                disabled={hasSubtasks}
                 value={formData.progressPct}
                 onChange={handleChange}
-                className="w-full accent-primary h-2 bg-surface-container-high rounded-lg cursor-pointer mt-3"
+                className={`w-full accent-primary h-2 rounded-lg mt-3 ${
+                  hasSubtasks
+                    ? 'bg-surface-container-high/40 cursor-not-allowed opacity-60'
+                    : 'bg-surface-container-high cursor-pointer'
+                }`}
               />
             </div>
           </div>
@@ -558,12 +662,13 @@ export function ActivityFormModal({
                 type="checkbox"
                 id="isMilestone"
                 name="isMilestone"
-                checked={formData.isMilestone}
+                disabled={hasSubtasks}
+                checked={hasSubtasks ? false : formData.isMilestone}
                 onChange={handleChange}
-                className="w-4 h-4 rounded text-primary focus:ring-primary border-outline-variant cursor-pointer"
+                className="w-4 h-4 rounded text-primary focus:ring-primary border-outline-variant cursor-pointer disabled:cursor-not-allowed"
               />
-              <label htmlFor="isMilestone" className="text-sm font-semibold text-on-background cursor-pointer select-none">
-                Jadikan Milestone Project
+              <label htmlFor="isMilestone" className={`text-sm font-semibold select-none ${hasSubtasks ? 'text-secondary/50 cursor-not-allowed' : 'text-on-background cursor-pointer'}`}>
+                Jadikan Milestone Project {hasSubtasks && '(Tidak berlaku untuk parent task)'}
               </label>
             </div>
 

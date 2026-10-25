@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Users, AlertCircle, CheckCircle2, UserCheck, Settings } from 'lucide-react';
 import { useGetResourceWorkloadMap } from '@/modules/resources/hooks/useResources';
 import type { ProjectMember, ProjectActivity } from '@/modules/projects/types';
@@ -22,9 +23,14 @@ const ROLE_MAPPINGS: Record<string, { label: string; color: string }> = {
 export function ResourcePanel({ members = [], activities = [], onManageTeam }: ResourcePanelProps) {
   const { data: workloadMap = {} } = useGetResourceWorkloadMap();
 
+  // Leaf tasks only (tasks that do not have subtasks) to avoid double counting parent container
+  const leafActivities = useMemo(() => {
+    return activities.filter(act => !activities.some(c => c.parentId === act.id));
+  }, [activities]);
+
   // Count tasks per user ID
   const taskCounts: Record<string, number> = {};
-  activities.forEach(act => {
+  leafActivities.forEach(act => {
     const actAny = act as any;
     const aId = String(act.assignedToId || (typeof actAny.assignedTo === 'object' ? actAny.assignedTo?.id : actAny.assignedTo) || actAny.assigned_to || '');
     if (aId) {
@@ -34,7 +40,7 @@ export function ResourcePanel({ members = [], activities = [], onManageTeam }: R
 
   const getUserCalculatedMandays = (userId: string, member?: ProjectMember) => {
     if (!userId) return 0;
-    const actMandays = activities
+    const actMandays = leafActivities
       .filter(act => {
         const actAny = act as any;
         const aId = String(act.assignedToId || (typeof actAny.assignedTo === 'object' ? actAny.assignedTo?.id : actAny.assignedTo) || actAny.assigned_to || '');

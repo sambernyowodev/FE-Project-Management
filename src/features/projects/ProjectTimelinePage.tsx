@@ -33,7 +33,8 @@ import {
   ArrowLeft,
   Download,
   Upload,
-  FileSpreadsheet
+  FileSpreadsheet,
+  FileText
 } from 'lucide-react';
 import { formatDate } from '@/shared/lib/formatter';
 import {
@@ -43,6 +44,8 @@ import {
   type ParsedExcelRow
 } from '@/shared/lib/excel-helpers';
 import type { ProjectActivity } from '@/modules/projects/types';
+import { ProjectMoMTab } from './components/mom/ProjectMoMTab';
+import { ProjectTestCasesTab } from './components/test-cases/ProjectTestCasesTab';
 
 export function ProjectTimelinePage() {
   const { id } = useParams<{ id: string }>();
@@ -73,13 +76,15 @@ export function ProjectTimelinePage() {
   const { data: members = [], isLoading: isMembersLoading } = useGetProjectMembers(selectedProjectId || '');
   const { data: holidays = [] } = useGetHolidays();
 
-  // 4. View Modes (Gantt vs Table List)
-  const [activeTab, setActiveTab] = useState<'gantt' | 'list'>('gantt');
+  // 4. View Modes (Gantt vs Table List vs MoM vs Test Cases)
+  const [activeTab, setActiveTab] = useState<'gantt' | 'list' | 'mom' | 'test-cases'>('gantt');
 
   // Calculate dynamic metrics from activities (Progress, Mandays, Actual Schedule)
   const calculatedMetrics = useMemo(() => {
-    const totalInputMandays = activities.reduce((acc, curr) => acc + Math.round(curr.mandays || 0), 0);
-    const calculatedProgress = calculateProjectProgress(activities);
+    const rootActivities = activities.filter(a => !a.parentId);
+    const targetActivities = rootActivities.length > 0 ? rootActivities : activities;
+    const totalInputMandays = targetActivities.reduce((acc, curr) => acc + Math.round(curr.mandays || 0), 0);
+    const calculatedProgress = calculateProjectProgress(targetActivities);
     const { actualStart, actualEnd } = calculateProjectSchedule(activities, project?.startDate, project?.endDate);
 
     return {
@@ -124,7 +129,7 @@ export function ProjectTimelinePage() {
       setParsedRows(res.rows);
       setParsedResourceRoles(res.resourceRoles || {});
       setIsImportModalOpen(true);
-    } catch (err: any) {
+    } catch {
       alert('Gagal membaca file Excel. Pastikan format file .xlsx sesuai.');
     } finally {
       setIsParsingExcel(false);
@@ -222,6 +227,22 @@ export function ProjectTimelinePage() {
                   <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>Download Template</span>
                 </button>
+
+                {/* Upload Excel */}
+                <label
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 rounded-lg hover:bg-emerald-500/20 transition-all text-xs font-semibold shadow-xs cursor-pointer"
+                  title="Upload dan import data Excel Timeline (.xlsx)"
+                >
+                  <Upload className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span>{isParsingExcel ? 'Membaca...' : 'Upload Excel'}</span>
+                  <input
+                    type="file"
+                    accept=".xlsx, .xls"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                    disabled={isParsingExcel}
+                  />
+                </label>
 
                 <button
                   onClick={() => navigate(`/projects/${project.id}`)}
@@ -329,121 +350,195 @@ export function ProjectTimelinePage() {
           </div>
 
           {/* Main Workspace Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-
-            {/* Left/Middle Column - Gantt & Task Table */}
-            <div className="lg:col-span-3 flex flex-col gap-6 min-w-0">
-
-              {/* Toolbar and View Tabs */}
-              <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-3.5 shadow-sm">
-
-                {/* View Switcher Tabs */}
-                <div className="flex items-center gap-1 p-1 bg-surface-container-high/70 rounded-lg w-full sm:w-auto shrink-0 border border-outline-variant/30">
-                  <button
-                    onClick={() => setActiveTab('gantt')}
-                    className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${activeTab === 'gantt'
-                      ? 'bg-surface-container-lowest text-primary shadow-sm'
-                      : 'text-secondary hover:text-on-background'
-                      }`}
-                  >
-                    <BarChart4 className="w-4 h-4" />
-                    <span>Gantt Chart View</span>
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('list')}
-                    className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${activeTab === 'list'
-                      ? 'bg-surface-container-lowest text-primary shadow-sm'
-                      : 'text-secondary hover:text-on-background'
-                      }`}
-                  >
-                    <ListTodo className="w-4 h-4" />
-                    <span>Task List View</span>
-                  </button>
-                </div>
-
-                {/* Actions Toolbar (Excel Actions & Add Task) */}
-                <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto xl:justify-end">
-                  {/* Download Timeline Gantt Chart ke Excel */}
-                  <button
-                    onClick={handleDownloadGanttExcel}
-                    className="flex items-center gap-2 px-3.5 py-2 border border-emerald-600/30 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 rounded-lg transition-all text-xs font-bold shadow-xs cursor-pointer"
-                    title="Download Timeline Gantt Chart ke Excel dengan pewarnaan per cell (.xlsx)"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Export Gantt to Excel</span>
-                  </button>
-
-                  {/* Upload Excel */}
-                  <label className="flex items-center gap-1.5 px-3 py-2 border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 rounded-lg hover:bg-emerald-500/20 transition-all text-xs font-semibold shadow-xs cursor-pointer">
-                    <Upload className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isParsingExcel ? 'Membaca...' : 'Upload Excel'}</span>
-                    <input
-                      type="file"
-                      accept=".xlsx, .xls"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                      disabled={isParsingExcel}
-                    />
-                  </label>
-
-                  {/* Separator Divider */}
-                  <div className="hidden sm:block h-6 w-px bg-outline-variant/60 mx-1"></div>
-
-                  {/* Add Task Button */}
-                  <button
-                    onClick={handleOpenCreateModal}
-                    className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-lg hover:bg-primary/90 transition-colors text-xs font-bold shadow-sm justify-center cursor-pointer ml-auto sm:ml-0"
-                  >
-                    <Plus className="w-4 h-4 shrink-0" />
-                    <span>Tambah Aktivitas</span>
-                  </button>
-                </div>
+          {activeTab === 'mom' ? (
+            <div className="space-y-4">
+              {/* View Switcher Tabs Header */}
+              <div className="flex items-center gap-1 p-1 bg-surface-container-high/70 rounded-xl w-fit border border-outline-variant/30">
+                <button
+                  onClick={() => setActiveTab('gantt')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                >
+                  <BarChart4 className="w-4 h-4" />
+                  <span>Gantt Chart View</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('list')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                >
+                  <ListTodo className="w-4 h-4" />
+                  <span>Task List View</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('mom')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all bg-surface-container-lowest text-primary shadow-sm cursor-pointer"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Minutes of Meeting (MoM)</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('test-cases')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Test Cases</span>
+                </button>
               </div>
 
-              {/* View Components */}
-              {isActivitiesLoading ? (
-                <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-12 text-center text-secondary h-64 flex flex-col items-center justify-center gap-2">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                  <span>Memuat timeline aktivitas...</span>
-                </div>
-              ) : activeTab === 'gantt' ? (
-                <GanttChart
-                  project={{
-                    name: project.name,
-                    startDate: project.startDate || undefined,
-                    endDate: project.endDate || undefined
-                  }}
-                  activities={activities}
-                  members={members}
-                  holidays={holidays}
-                />
-              ) : (
-                <TaskTable
-                  projectId={project.id}
-                  activities={activities}
-                  members={members}
-                  onEditActivity={handleOpenEditModal}
-                  onAddSubActivity={handleOpenAddSubModal}
-                />
-              )}
+              {/* MoM Content */}
+              <ProjectMoMTab projectId={project.id} />
             </div>
+          ) : activeTab === 'test-cases' ? (
+            <div className="space-y-4">
+              {/* View Switcher Tabs Header */}
+              <div className="flex items-center gap-1 p-1 bg-surface-container-high/70 rounded-xl w-fit border border-outline-variant/30">
+                <button
+                  onClick={() => setActiveTab('gantt')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                >
+                  <BarChart4 className="w-4 h-4" />
+                  <span>Gantt Chart View</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('list')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                >
+                  <ListTodo className="w-4 h-4" />
+                  <span>Task List View</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('mom')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Minutes of Meeting (MoM)</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('test-cases')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all bg-surface-container-lowest text-primary shadow-sm cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Test Cases</span>
+                </button>
+              </div>
 
-            {/* Right Column - Team Resources Sidebar */}
-            <div className="lg:col-span-1 h-[676px] lg:sticky lg:top-6">
-              {isMembersLoading ? (
-                <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-12 text-center text-secondary h-full flex flex-col items-center justify-center gap-2">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                  <span>Memuat alokasi team...</span>
-                </div>
-              ) : (
-                <ResourcePanel
-                  members={members}
-                  activities={activities}
-                  onManageTeam={() => setIsManageModalOpen(true)}
-                />
-              )}
+              {/* Test Cases Content */}
+              <ProjectTestCasesTab projectId={project.id} projectName={project.name} />
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+              {/* Left/Middle Column - Gantt & Task Table */}
+              <div className="lg:col-span-3 flex flex-col gap-6 min-w-0">
+                {/* Toolbar and View Tabs */}
+                <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-3.5 shadow-sm">
+                  {/* View Switcher Tabs */}
+                  <div className="flex flex-wrap items-center gap-1 p-1 bg-surface-container-high/70 rounded-lg w-full sm:w-auto shrink-0 border border-outline-variant/30">
+                    <button
+                      onClick={() => setActiveTab('gantt')}
+                      className={`flex items-center justify-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${activeTab === 'gantt'
+                        ? 'bg-surface-container-lowest text-primary shadow-sm'
+                        : 'text-secondary hover:text-on-background'
+                        }`}
+                    >
+                      <BarChart4 className="w-4 h-4" />
+                      <span>Gantt Chart View</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('list')}
+                      className={`flex items-center justify-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${activeTab === 'list'
+                        ? 'bg-surface-container-lowest text-primary shadow-sm'
+                        : 'text-secondary hover:text-on-background'
+                        }`}
+                    >
+                      <ListTodo className="w-4 h-4" />
+                      <span>Task List View</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('mom')}
+                      className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>MoM</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('test-cases')}
+                      className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all text-secondary hover:text-on-background cursor-pointer"
+                    >
+                      <FileSpreadsheet className="w-4 h-4" />
+                      <span>Test Cases</span>
+                    </button>
+                  </div>
+
+                  {/* Actions Toolbar (Excel Actions & Add Task) */}
+                  <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto xl:justify-end">
+                    {/* Download Timeline Gantt Chart ke Excel */}
+                    <button
+                      onClick={handleDownloadGanttExcel}
+                      className="flex items-center gap-2 px-3.5 py-2 border border-emerald-600/30 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 rounded-lg transition-all text-xs font-bold shadow-xs cursor-pointer"
+                      title="Download Timeline Gantt Chart ke Excel dengan pewarnaan per cell (.xlsx)"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Export Gantt to Excel</span>
+                    </button>
+
+                    {/* Separator Divider */}
+                    <div className="hidden sm:block h-6 w-px bg-outline-variant/60 mx-1"></div>
+
+                    {/* Add Task Button */}
+                    <button
+                      onClick={handleOpenCreateModal}
+                      className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-lg hover:bg-primary/90 transition-colors text-xs font-bold shadow-sm justify-center cursor-pointer ml-auto sm:ml-0"
+                    >
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span>Tambah Aktivitas</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* View Components */}
+                {isActivitiesLoading ? (
+                  <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-12 text-center text-secondary h-64 flex flex-col items-center justify-center gap-2">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                    <span>Memuat timeline aktivitas...</span>
+                  </div>
+                ) : activeTab === 'gantt' ? (
+                  <GanttChart
+                    project={{
+                      name: project.name,
+                      startDate: project.startDate || undefined,
+                      endDate: project.endDate || undefined,
+                    }}
+                    activities={activities}
+                    members={members}
+                    holidays={holidays}
+                  />
+                ) : (
+                  <TaskTable
+                    projectId={project.id}
+                    activities={activities}
+                    members={members}
+                    onEditActivity={handleOpenEditModal}
+                    onAddSubActivity={handleOpenAddSubModal}
+                  />
+                )}
+              </div>
+
+              {/* Right Column - Team Resources Sidebar */}
+              <div className="lg:col-span-1 h-[676px] lg:sticky lg:top-6">
+                {isMembersLoading ? (
+                  <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-12 text-center text-secondary h-full flex flex-col items-center justify-center gap-2">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                    <span>Memuat alokasi team...</span>
+                  </div>
+                ) : (
+                  <ResourcePanel
+                    members={members}
+                    activities={activities}
+                    onManageTeam={() => setIsManageModalOpen(true)}
+                  />
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Form Modal for CRUD Activities */}
           <ActivityFormModal

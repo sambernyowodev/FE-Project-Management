@@ -76,6 +76,9 @@ export function ExcelImportModal({
   };
 
   const duplicateCount = rows.filter(r => r.isDuplicate).length;
+  const parentTaskCount = rows.filter(r =>
+    rows.some(child => child.parentName && child.parentName.trim().toLowerCase() === r.activityName.trim().toLowerCase())
+  ).length;
 
   const handleImport = async () => {
     setErrorMsg('');
@@ -119,18 +122,24 @@ export function ExcelImportModal({
         resourceRoles
       );
 
-      // STEP 3: Map activities with assignedToId
-      const newActivitiesToCreate: CreateProjectActivity[] = [];
-      const activitiesToUpdate: { id: string; data: UpdateProjectActivity }[] = [];
+      // STEP 3: Map activities with assignedToId and parentName
+      const newActivitiesToCreate: (CreateProjectActivity & { parentName?: string })[] = [];
+      const activitiesToUpdate: { id: string; data: UpdateProjectActivity & { parentName?: string } }[] = [];
 
       for (const r of validRows) {
-        const assignedToId = r.assignedToName
-          ? resourceMap.get(r.assignedToName.trim().toLowerCase()) || null
-          : null;
+        // Detect if this row is a parent of other rows in the imported set
+        const isParentInImport = validRows.some(
+          child => child.parentName && child.parentName.trim().toLowerCase() === r.activityName.trim().toLowerCase()
+        );
+
+        const assignedToId = isParentInImport
+          ? null // Parent tasks do not have assigned resources (summary container)
+          : (r.assignedToName ? resourceMap.get(r.assignedToName.trim().toLowerCase()) || null : null);
 
         const payload: any = {
           projectId,
           activityName: r.activityName,
+          parentName: r.parentName?.trim() || undefined,
           description: r.details || undefined,
           feature: r.feature || undefined,
           subFeature: r.subFeature || undefined,
@@ -145,7 +154,7 @@ export function ExcelImportModal({
           phase: r.phase || 'DEVELOPMENT',
           assignedToId,
           sortOrder: r.sortOrder || 0,
-          isMilestone: r.isMilestone || false,
+          isMilestone: isParentInImport ? false : (r.isMilestone || false),
         };
 
         if (r.isDuplicate && r.existingActivityId && duplicateMode === 'upsert') {
@@ -257,6 +266,15 @@ export function ExcelImportModal({
           </div>
         </div>
 
+        {parentTaskCount > 0 && (
+          <div className="px-6 py-2 bg-primary/10 border-b border-primary/20 flex items-center gap-2 text-xs text-primary font-medium">
+            <span className="font-bold">Info Parent Task:</span>
+            <span>
+              Terdeteksi <strong>{parentTaskCount} Parent Task</strong> (memiliki subtask). Mandays, Progress, dan Tanggal pada Parent Task otomatis dihitung dari subtask-nya. Assigned Resource dikosongkan secara otomatis.
+            </span>
+          </div>
+        )}
+
         {errorMsg && (
           <div className="mx-6 mt-4 p-3 bg-error-container text-error text-xs rounded-lg border border-error/20 font-semibold">
             {errorMsg}
@@ -270,6 +288,7 @@ export function ExcelImportModal({
               <tr className="border-b border-outline-variant bg-surface-container-low font-bold text-secondary uppercase tracking-wider">
                 <th className="p-2.5 w-10 text-center">#</th>
                 <th className="p-2.5 min-w-[200px]">Nama Aktivitas *</th>
+                <th className="p-2.5 min-w-[150px]">Parent Activity</th>
                 <th className="p-2.5 min-w-[120px]">Phase</th>
                 <th className="p-2.5 min-w-[130px]">Feature</th>
                 <th className="p-2.5 min-w-[125px]">Mulai (Plan)</th>
@@ -284,22 +303,64 @@ export function ExcelImportModal({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/60">
-              {rows.map((row, idx) => (
-                <tr
-                  key={idx}
-                  className={`hover:bg-surface-container-low/40 transition-colors ${row.isDuplicate ? 'bg-amber-500/5' : ''
-                    }`}
-                >
-                  <td className="p-2 text-center text-secondary font-mono">{idx + 1}</td>
+              {rows.map((row, idx) => {
+                const isParent = rows.some(
+                  r => r.parentName && r.parentName.trim().toLowerCase() === row.activityName.trim().toLowerCase()
+                );
+                const subtasks = rows.filter(
+                  r => r.parentName && r.parentName.trim().toLowerCase() === row.activityName.trim().toLowerCase()
+                );
+                const rollupMandays = subtasks.reduce((acc, c) => acc + (c.mandays || 0), 0);
+                let rollupProgress = 0;
+                if (rollupMandays > 0) {
+                  rollupProgress = Math.round(
+                    subtasks.reduce((acc, c) => acc + ((c.mandays || 0) * (c.progressPct || 0)), 0) / rollupMandays
+                  );
+                } else if (subtasks.length > 0) {
+                  rollupProgress = Math.round(
+                    subtasks.reduce((acc, c) => acc + (c.progressPct || 0), 0) / subtasks.length
+                  );
+                }
 
-                  {/* Activity Name */}
+                return (
+                  <tr
+                    key={idx}
+                    className={`hover:bg-surface-container-low/40 transition-colors ${
+                      row.isDuplicate ? 'bg-amber-500/5' : isParent ? 'bg-primary/[0.02]' : ''
+                    }`}
+                  >
+                    <td className="p-2 text-center text-secondary font-mono">{idx + 1}</td>
+
+                    {/* Activity Name */}
+                    <td className="p-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={row.activityName}
+                          onChange={(e) => handleCellChange(idx, 'activityName', e.target.value)}
+                          className={`w-full px-2 py-1 border rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary ${
+                            !row.activityName ? 'border-error bg-error/5' : 'border-outline-variant'
+                          } ${isParent ? 'font-semibold text-primary' : ''}`}
+                        />
+                        {isParent && (
+                          <span
+                            className="shrink-0 px-1.5 py-0.5 text-[10px] bg-primary/15 text-primary border border-primary/20 rounded font-semibold whitespace-nowrap"
+                            title="Aktivitas induk dengan subtask"
+                          >
+                            ∑ {subtasks.length}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                  {/* Parent Activity */}
                   <td className="p-1.5">
                     <input
                       type="text"
-                      value={row.activityName}
-                      onChange={(e) => handleCellChange(idx, 'activityName', e.target.value)}
-                      className={`w-full px-2 py-1 border rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary ${!row.activityName ? 'border-error bg-error/5' : 'border-outline-variant'
-                        }`}
+                      value={row.parentName || ''}
+                      placeholder="Kosong = Main Task"
+                      onChange={(e) => handleCellChange(idx, 'parentName', e.target.value)}
+                      className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary font-medium placeholder:text-secondary/40"
                     />
                   </td>
 
@@ -380,46 +441,75 @@ export function ExcelImportModal({
                     />
                   </td>
 
-                  {/* Mandays */}
-                  <td className="p-1.5">
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={row.mandays !== undefined ? row.mandays : ''}
-                      onChange={(e) => handleCellChange(idx, 'mandays', e.target.value ? Number(e.target.value) : undefined)}
-                      className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary text-center font-mono"
-                    />
-                  </td>
+                    {/* Mandays */}
+                    <td className="p-1.5">
+                      {isParent ? (
+                        <div
+                          className="w-full px-2 py-1 bg-surface-container-high border border-primary/20 rounded text-xs text-center font-mono font-semibold text-primary flex items-center justify-center gap-1"
+                          title="Mandays otomatis dihitung dari total mandays subtask"
+                        >
+                          <span>{rollupMandays}</span>
+                          <span className="text-[10px] opacity-70">∑</span>
+                        </div>
+                      ) : (
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={row.mandays !== undefined ? row.mandays : ''}
+                          onChange={(e) => handleCellChange(idx, 'mandays', e.target.value ? Number(e.target.value) : undefined)}
+                          className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary text-center font-mono"
+                        />
+                      )}
+                    </td>
 
-                  {/* Resource */}
-                  <td className="p-1.5">
-                    <select
-                      value={row.assignedToName || ''}
-                      onChange={(e) => handleCellChange(idx, 'assignedToName', e.target.value)}
-                      className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="">-- Belum Ditugaskan --</option>
-                      {members.map(m => {
-                        const name = m.user?.fullName || m.user?.email || `Member-${m.memberId}`;
-                        return (
-                          <option key={m.memberId} value={name}>{name}</option>
-                        );
-                      })}
-                    </select>
-                  </td>
+                    {/* Resource */}
+                    <td className="p-1.5">
+                      {isParent ? (
+                        <div
+                          className="w-full px-2 py-1 bg-surface-container-high border border-outline-variant/60 rounded text-xs text-secondary/70 italic text-center"
+                          title="Parent Task adalah wadah ringkasan, tidak ditugaskan ke resource perorangan"
+                        >
+                          - (Parent Task)
+                        </div>
+                      ) : (
+                        <select
+                          value={row.assignedToName || ''}
+                          onChange={(e) => handleCellChange(idx, 'assignedToName', e.target.value)}
+                          className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+                        >
+                          <option value="">-- Belum Ditugaskan --</option>
+                          {members.map(m => {
+                            const name = m.user?.fullName || m.user?.email || `Member-${m.memberId}`;
+                            return (
+                              <option key={m.memberId} value={name}>{name}</option>
+                            );
+                          })}
+                        </select>
+                      )}
+                    </td>
 
-                  {/* Progress */}
-                  <td className="p-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={row.progressPct !== undefined ? row.progressPct : 0}
-                      onChange={(e) => handleCellChange(idx, 'progressPct', Number(e.target.value))}
-                      className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary text-center font-mono"
-                    />
-                  </td>
+                    {/* Progress */}
+                    <td className="p-1.5">
+                      {isParent ? (
+                        <div
+                          className="w-full px-2 py-1 bg-surface-container-high border border-primary/20 rounded text-xs text-center font-mono font-semibold text-primary flex items-center justify-center gap-1"
+                          title="Progress otomatis dihitung berbobot mandays dari subtask"
+                        >
+                          <span>{rollupProgress}%</span>
+                          <span className="text-[10px] opacity-70">∑</span>
+                        </div>
+                      ) : (
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={row.progressPct !== undefined ? row.progressPct : 0}
+                          onChange={(e) => handleCellChange(idx, 'progressPct', Number(e.target.value))}
+                          className="w-full px-2 py-1 border border-outline-variant rounded text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary text-center font-mono"
+                        />
+                      )}
+                    </td>
 
                   {/* Status Badge */}
                   <td className="p-2 text-center">
@@ -445,7 +535,8 @@ export function ExcelImportModal({
                     </button>
                   </td>
                 </tr>
-              ))}
+              );
+            })}
             </tbody>
           </table>
         </div>

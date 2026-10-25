@@ -63,6 +63,13 @@ export function generateTimelineExcelTemplate(
     sortedActivities.push(...children);
   });
 
+  // Handle any remaining / orphaned activities
+  activities.forEach(a => {
+    if (!sortedActivities.find(sa => sa.id === a.id)) {
+      sortedActivities.push(a);
+    }
+  });
+
   const memberMap = new Map<string, string>();
   members.forEach(m => {
     const name = m.user?.fullName || m.user?.email || `Member-${m.memberId}`;
@@ -73,38 +80,41 @@ export function generateTimelineExcelTemplate(
   const parentMap = new Map<string, string>();
   activities.forEach(a => parentMap.set(a.id, a.activityName));
 
-  const timelineRows = sortedActivities.map((act, index) => ({
-    'No': index + 1,
-    'Activity Name': act.activityName,
-    'Parent Activity': act.parentId ? parentMap.get(act.parentId) || '' : '',
-    'Phase': act.phase || 'DEVELOPMENT',
-    'Feature': act.feature || '',
-    'Sub Feature': act.subFeature || '',
-    'Details': act.details || '',
-    'Start Date (YYYY-MM-DD)': act.startDate ? act.startDate.split('T')[0] : '',
-    'End Date (YYYY-MM-DD)': act.endDate ? act.endDate.split('T')[0] : '',
-    'Actual Start Date (YYYY-MM-DD)': act.actualStart ? act.actualStart.split('T')[0] : (act.startDate ? act.startDate.split('T')[0] : ''),
-    'Actual End Date (YYYY-MM-DD)': act.actualEnd ? act.actualEnd.split('T')[0] : (act.endDate ? act.endDate.split('T')[0] : ''),
-    'Duration Days': act.durationDays !== undefined ? act.durationDays : '',
-    'Mandays': act.mandays !== undefined ? act.mandays : '',
-    'Assigned Resource': act.assignedToId ? memberMap.get(act.assignedToId) || '' : '',
-    'Progress (%)': act.progressPct !== undefined ? act.progressPct : 0,
-    'Is Milestone (YES/NO)': act.isMilestone ? 'YES' : 'NO',
-    'Sort Order': act.sortOrder !== undefined ? act.sortOrder : index + 1
-  }));
+  const timelineRows = sortedActivities.map((act, index) => {
+    const hasChildren = activities.some(a => a.parentId === act.id);
+    return {
+      'No': index + 1,
+      'Activity Name': act.activityName,
+      'Parent Activity': act.parentId ? parentMap.get(act.parentId) || '' : '',
+      'Phase': act.phase || 'DEVELOPMENT',
+      'Feature': act.feature || '',
+      'Sub Feature': act.subFeature || '',
+      'Details': act.details || '',
+      'Start Date (YYYY-MM-DD)': act.startDate ? act.startDate.split('T')[0] : '',
+      'End Date (YYYY-MM-DD)': act.endDate ? act.endDate.split('T')[0] : '',
+      'Actual Start Date (YYYY-MM-DD)': act.actualStart ? act.actualStart.split('T')[0] : (act.startDate ? act.startDate.split('T')[0] : ''),
+      'Actual End Date (YYYY-MM-DD)': act.actualEnd ? act.actualEnd.split('T')[0] : (act.endDate ? act.endDate.split('T')[0] : ''),
+      'Duration Days': act.durationDays !== undefined ? act.durationDays : '',
+      'Mandays': act.mandays !== undefined ? act.mandays : '',
+      'Assigned Resource': hasChildren ? '' : (act.assignedToId ? memberMap.get(act.assignedToId) || '' : ''),
+      'Progress (%)': act.progressPct !== undefined ? act.progressPct : 0,
+      'Is Milestone (YES/NO)': hasChildren ? 'NO' : (act.isMilestone ? 'YES' : 'NO'),
+      'Sort Order': act.sortOrder !== undefined ? act.sortOrder : index + 1
+    };
+  });
 
   // Fallback sample data using HCM-2026-011 if timelineRows is empty
   const defaultTimelineData = timelineRows.length > 0 ? timelineRows : [
-    { 'No': 1, 'Activity Name': 'Requirement & Scope Freeze', 'Parent Activity': '', 'Phase': 'REQUIREMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-18', 'Duration Days': 1, 'Mandays': 1, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 1 },
+    { 'No': 1, 'Activity Name': 'Requirement & Scope Freeze', 'Parent Activity': '', 'Phase': 'REQUIREMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-18', 'Duration Days': 1, 'Mandays': 1, 'Assigned Resource': '', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 1 },
     { 'No': 2, 'Activity Name': 'Requirement Freeze', 'Parent Activity': 'Requirement & Scope Freeze', 'Phase': 'REQUIREMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-18', 'Duration Days': 1, 'Mandays': 1, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 2 },
     { 'No': 3, 'Activity Name': 'Kick Off', 'Parent Activity': '', 'Phase': 'REQUIREMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-18', 'Duration Days': 1, 'Mandays': 1, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 3 },
-    { 'No': 4, 'Activity Name': 'FCAB', 'Parent Activity': '', 'Phase': 'FCAB', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-20', 'Duration Days': 3, 'Mandays': 3, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 4 },
+    { 'No': 4, 'Activity Name': 'FCAB', 'Parent Activity': '', 'Phase': 'FCAB', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-20', 'Duration Days': 3, 'Mandays': 3, 'Assigned Resource': '', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 4 },
     { 'No': 5, 'Activity Name': 'Submit FCAB', 'Parent Activity': 'FCAB', 'Phase': 'FCAB', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-19', 'Duration Days': 2, 'Mandays': 2, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 5 },
     { 'No': 6, 'Activity Name': 'Approval FCAB', 'Parent Activity': 'FCAB', 'Phase': 'FCAB', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-20', 'End Date (YYYY-MM-DD)': '2026-05-20', 'Duration Days': 1, 'Mandays': 1, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 6 },
-    { 'No': 7, 'Activity Name': 'Design', 'Parent Activity': '', 'Phase': 'DESIGN', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-20', 'Duration Days': 3, 'Mandays': 3, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 7 },
+    { 'No': 7, 'Activity Name': 'Design', 'Parent Activity': '', 'Phase': 'DESIGN', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-20', 'Duration Days': 3, 'Mandays': 3, 'Assigned Resource': '', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 7 },
     { 'No': 8, 'Activity Name': 'Pekerjaan UI / UX', 'Parent Activity': 'Design', 'Phase': 'DESIGN', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-18', 'End Date (YYYY-MM-DD)': '2026-05-19', 'Duration Days': 2, 'Mandays': 2, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 8 },
     { 'No': 9, 'Activity Name': 'Pekerjaan Tech Architecture & ERD', 'Parent Activity': 'Design', 'Phase': 'DESIGN', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-19', 'End Date (YYYY-MM-DD)': '2026-05-20', 'Duration Days': 2, 'Mandays': 2, 'Assigned Resource': 'Sayyid', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 9 },
-    { 'No': 10, 'Activity Name': 'Development', 'Parent Activity': '', 'Phase': 'DEVELOPMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-21', 'End Date (YYYY-MM-DD)': '2026-05-26', 'Duration Days': 6, 'Mandays': 6, 'Assigned Resource': 'Rayo', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 10 },
+    { 'No': 10, 'Activity Name': 'Development', 'Parent Activity': '', 'Phase': 'DEVELOPMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-21', 'End Date (YYYY-MM-DD)': '2026-05-26', 'Duration Days': 6, 'Mandays': 6, 'Assigned Resource': '', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 10 },
     { 'No': 11, 'Activity Name': 'Pengembangan Dashboard Job Person Matching', 'Parent Activity': 'Development', 'Phase': 'DEVELOPMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-21', 'End Date (YYYY-MM-DD)': '2026-05-22', 'Duration Days': 2, 'Mandays': 2, 'Assigned Resource': 'Jansen', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 11 },
     { 'No': 12, 'Activity Name': 'Memunculkan Hasil PA - 4 semester Terakhir', 'Parent Activity': 'Development', 'Phase': 'DEVELOPMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-20', 'End Date (YYYY-MM-DD)': '2026-05-20', 'Duration Days': 1, 'Mandays': 1, 'Assigned Resource': 'Dean', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 12 },
     { 'No': 13, 'Activity Name': 'Memunculkan Hasil PA - 4 semester Terakhir', 'Parent Activity': 'Development', 'Phase': 'DEVELOPMENT', 'Feature': '', 'Sub Feature': '', 'Details': '', 'Start Date (YYYY-MM-DD)': '2026-05-22', 'End Date (YYYY-MM-DD)': '2026-05-22', 'Duration Days': 1, 'Mandays': 1, 'Assigned Resource': 'Jansen', 'Progress (%)': 100, 'Is Milestone (YES/NO)': 'NO', 'Sort Order': 13 },
@@ -195,7 +205,54 @@ export function generateTimelineExcelTemplate(
 
   XLSX.utils.book_append_sheet(workbook, resourceSheet, 'Resources Reference');
 
-  // 3. Export File
+  // 3. Add Petunjuk & Aturan Pengisian Sheet
+  const instructionsRows = [
+    {
+      'No': 1,
+      'Komponen / Kolom': 'Parent Activity (Task Induk vs Subtask)',
+      'Aturan & Panduan': 'Untuk membuat Subtask, isi kolom "Parent Activity" dengan Nama Aktivitas persis dari task induknya. Kosongkan kolom "Parent Activity" untuk task level utama.'
+    },
+    {
+      'No': 2,
+      'Komponen / Kolom': 'Perhitungan Mandays Task Parent',
+      'Aturan & Panduan': 'Mandays pada Task Parent otomatis dihitung oleh sistem sebagai JUMLAH TOTAL dari mandays seluruh subtask di bawahnya. Nilai mandays di Excel dapat diisi estimasi awal atau dibiarkan dihitung sistem.'
+    },
+    {
+      'No': 3,
+      'Komponen / Kolom': 'Perhitungan Progress (%) Task Parent',
+      'Aturan & Panduan': 'Progress (%) pada Task Parent otomatis dihitung proporsional berbobot mandays dari seluruh subtask-nya: ∑(mandays × progress) ÷ total mandays.'
+    },
+    {
+      'No': 4,
+      'Komponen / Kolom': 'Tanggal Mulai & Selesai Task Parent',
+      'Aturan & Panduan': 'Tanggal Mulai dan Selesai pada Task Parent otomatis disinkronkan mengikuti tanggal mulai paling awal dan tanggal selesai paling akhir dari subtask-subtasknya.'
+    },
+    {
+      'No': 5,
+      'Komponen / Kolom': 'Assigned Resource pada Task Parent',
+      'Aturan & Panduan': 'Task Parent berfungsi sebagai wadah ringkasan (summary container) sehingga TIDAK DITUGASKAN ke resource tertentu. Kosongkan kolom "Assigned Resource" pada Task Parent. Penugasan resource dilakukan pada masing-masing Subtask atau Standalone Task.'
+    },
+    {
+      'No': 6,
+      'Komponen / Kolom': 'Total Mandays Proyek',
+      'Aturan & Panduan': 'Total Mandays keseluruhan proyek dihitung murni dari Task Parent dan Standalone Task (root task), sehingga Subtask TIDAK PERNAH dihitung ganda.'
+    },
+    {
+      'No': 7,
+      'Komponen / Kolom': 'Referensi Nama Resource',
+      'Aturan & Panduan': 'Gunakan nama resource yang sesuai pada sheet "Resources Reference". Jika nama baru dimasukkan, sistem akan otomatis mendaftarkannya ke dalam tim proyek.'
+    }
+  ];
+
+  const instructionsSheet = XLSX.utils.json_to_sheet(instructionsRows);
+  instructionsSheet['!cols'] = [
+    { wch: 6 },
+    { wch: 40 },
+    { wch: 90 }
+  ];
+  XLSX.utils.book_append_sheet(workbook, instructionsSheet, 'Petunjuk Pengisian');
+
+  // 4. Export File
   const rawProjectName = project.name || project.projectCode || 'Project';
   const cleanProjectName = rawProjectName
     .replace(/[\\/:*?"<>|]/g, '')
@@ -566,6 +623,7 @@ export function exportTimelineGanttToExcel(
     const actualStart = act.actualStart ? act.actualStart.split('T')[0] : '';
     const actualEnd = act.actualEnd ? act.actualEnd.split('T')[0] : '';
 
+    const hasChildren = activities.some(a => a.parentId === act.id);
     const rowData: (string | number)[] = [
       idx + 1,
       act.parentId ? `  ↳ ${act.activityName}` : act.activityName,
@@ -578,7 +636,7 @@ export function exportTimelineGanttToExcel(
       actualEnd,
       act.durationDays !== undefined ? Math.round(Number(act.durationDays)) : '',
       act.mandays !== undefined ? Math.round(Number(act.mandays)) : '',
-      act.assignedToId ? memberMap.get(act.assignedToId) || '' : 'Unassigned',
+      hasChildren ? '-' : (act.assignedToId ? memberMap.get(act.assignedToId) || '' : 'Unassigned'),
       `${Math.round(act.progressPct || 0)}%`,
       statusText,
       act.isMilestone ? 'YES' : 'NO',
@@ -965,12 +1023,14 @@ export function exportTimelineGanttToExcel(
   (ganttSheet as any)['!freeze'] = { xSplit: 2, ySplit: 2, topLeftCell: 'C3' };
 
   // 4. Build Project Overview Sheet
-  const totalInputMandays = activities.reduce((acc, curr) => acc + Math.round(curr.mandays || 0), 0);
+  const rootActivitiesForOverview = activities.filter(a => !a.parentId);
+  const targetActivitiesForOverview = rootActivitiesForOverview.length > 0 ? rootActivitiesForOverview : activities;
+  const totalInputMandays = targetActivitiesForOverview.reduce((acc, curr) => acc + Math.round(curr.mandays || 0), 0);
   const completedCount = activities.filter(a => a.progressPct === 100).length;
   const milestoneCount = activities.filter(a => a.isMilestone).length;
 
-  const calculatedProgress = calculateProjectProgress(activities);
-  const { actualStart, actualEnd } = calculateProjectSchedule(activities, project.startDate, project.endDate);
+  const calculatedProgress = calculateProjectProgress(targetActivitiesForOverview);
+  const { actualStart, actualEnd } = calculateProjectSchedule(targetActivitiesForOverview, project.startDate, project.endDate);
   const actualStartStr = formatDate(actualStart, 'short') || '-';
   const actualEndStr = formatDate(actualEnd, 'short') || '-';
   const projectVariance = getScheduleVariance(project.startDate, project.endDate, actualStart, actualEnd);

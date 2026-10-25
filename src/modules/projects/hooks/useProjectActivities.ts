@@ -73,25 +73,81 @@ export const useBulkImportActivities = (projectId: string) => {
       updateActivities
     }: {
       mode: 'append' | 'replace' | 'upsert';
-      newActivities: CreateProjectActivity[];
-      updateActivities?: { id: string; data: UpdateProjectActivity }[];
+      newActivities: (CreateProjectActivity & { parentName?: string })[];
+      updateActivities?: { id: string; data: UpdateProjectActivity & { parentName?: string } }[];
     }) => {
+      // Map to hold activityName.toLowerCase() -> id
+      const nameToIdMap = new Map<string, string>();
+
+      // Load existing activities to resolve parent names
+      if (mode !== 'replace') {
+        const existing = await projectActivitiesApi.getActivitiesByProject(projectId);
+        existing.forEach(a => {
+          nameToIdMap.set(a.activityName.trim().toLowerCase(), a.id);
+        });
+      }
+
       if (mode === 'replace') {
         await projectActivitiesApi.deleteAllProjectActivities(projectId);
-        if (newActivities.length > 0) {
-          await projectActivitiesApi.bulkCreateActivities(newActivities);
+      }
+
+      // Step A: Handle updates
+      if (mode === 'upsert' && updateActivities && updateActivities.length > 0) {
+        // Separate updates into root and children
+        const rootUpdates = updateActivities.filter(item => !item.data.parentName);
+        const childUpdates = updateActivities.filter(item => Boolean(item.data.parentName));
+
+        for (const item of rootUpdates) {
+          await projectActivitiesApi.updateActivity(item.id, {
+            ...item.data,
+            parentId: null
+          });
+          if (item.data.activityName) {
+            nameToIdMap.set(item.data.activityName.trim().toLowerCase(), item.id);
+          }
         }
-      } else if (mode === 'upsert') {
-        if (updateActivities && updateActivities.length > 0) {
-          await projectActivitiesApi.bulkUpdateActivities(updateActivities);
+
+        for (const item of childUpdates) {
+          const pName = item.data.parentName?.trim().toLowerCase();
+          const parentId = pName ? nameToIdMap.get(pName) || null : null;
+          await projectActivitiesApi.updateActivity(item.id, {
+            ...item.data,
+            parentId
+          });
+          if (item.data.activityName) {
+            nameToIdMap.set(item.data.activityName.trim().toLowerCase(), item.id);
+          }
         }
-        if (newActivities.length > 0) {
-          await projectActivitiesApi.bulkCreateActivities(newActivities);
+      }
+
+      // Step B: Handle new activities creation
+      if (newActivities.length > 0) {
+        // 1. Separate into root tasks (no parentName) and subtasks (has parentName)
+        const rootNews = newActivities.filter(item => !item.parentName);
+        const childNews = newActivities.filter(item => Boolean(item.parentName));
+
+        // 2. Insert root activities first
+        if (rootNews.length > 0) {
+          const createdRoots = await projectActivitiesApi.bulkCreateActivities(
+            rootNews.map(item => ({ ...item, parentId: null }))
+          );
+          createdRoots.forEach(r => {
+            nameToIdMap.set(r.activityName.trim().toLowerCase(), r.id);
+          });
         }
-      } else {
-        // append
-        if (newActivities.length > 0) {
-          await projectActivitiesApi.bulkCreateActivities(newActivities);
+
+        // 3. Resolve parentId for subtasks and insert them
+        if (childNews.length > 0) {
+          const resolvedChildPayloads = childNews.map(item => {
+            const pName = item.parentName?.trim().toLowerCase();
+            const parentId = pName ? nameToIdMap.get(pName) || null : null;
+            return {
+              ...item,
+              parentId
+            };
+          });
+
+          await projectActivitiesApi.bulkCreateActivities(resolvedChildPayloads);
         }
       }
     },
