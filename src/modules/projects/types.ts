@@ -17,6 +17,8 @@ export type Project = Entity<'ProjectResponseDto'> & {
   actualStart?: string | null;
   actualEnd?: string | null;
   actualMandays?: number;
+  isBilled?: boolean;
+  soNumber?: string | null;
 };
 export type ProjectMember = Omit<Entity<'ProjectMemberResponseDto'>, 'projectId' | 'userId' | 'roleId'> & {
   projectId: string;

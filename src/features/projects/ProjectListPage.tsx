@@ -295,6 +295,30 @@ export function ProjectListPage() {
       ),
     },
     {
+      id: 'isBilled',
+      header: 'Penagihan',
+      accessorKey: 'isBilled',
+      meta: {
+        filterPlaceholder: 'Semua',
+        filterOptions: [
+          { label: 'Ditagih', value: 'true' },
+          { label: 'Belum Ditagih', value: 'false' },
+        ],
+      },
+      cell: ({ row }) => {
+        const isBilled = Boolean(row.original.isBilled);
+        return isBilled ? (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
+            Ditagih
+          </span>
+        ) : (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
+            Belum Ditagih
+          </span>
+        );
+      },
+    },
+    {
       id: 'actions',
       header: 'Actions',
       meta: { className: 'text-right w-24' },

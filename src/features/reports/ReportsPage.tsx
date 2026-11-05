@@ -11,7 +11,7 @@ import {
   Search,
   Check
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { useGetCompanies } from '@/modules/master/companies/hooks/useCompanies';
 import { useGetDepartments } from '@/modules/master/departments/hooks/useDepartments';
@@ -139,6 +139,7 @@ export function ReportsPage() {
   const [projectStartDate, setProjectStartDate] = useState(getStartOfYearString());
   const [projectEndDate, setProjectEndDate] = useState(getTodayString());
   const [projectStatusFilter, setProjectStatusFilter] = useState('ALL');
+  const [projectBillingFilter, setProjectBillingFilter] = useState<'ALL' | 'BILLED' | 'UNBILLED'>('ALL');
   const [projectCompanyFilter, setProjectCompanyFilter] = useState('');
   const [projectDepartmentFilter, setProjectDepartmentFilter] = useState('');
   const [projectBusinessOwnerFilter, setProjectBusinessOwnerFilter] = useState('');
@@ -279,7 +280,9 @@ export function ReportsPage() {
         return true;
       });
 
-      const totalMandays = filteredActivities.reduce((sum: number, act: any) => sum + (act.mandays || 0), 0);
+      const rootActivities = filteredActivities.filter((act: any) => !act.parentId && !act.parent_id);
+      const targetActivities = rootActivities.length > 0 ? rootActivities : filteredActivities;
+      const totalMandays = targetActivities.reduce((sum: number, act: any) => sum + (act.mandays || 0), 0);
 
       return {
         id: p.id,
@@ -297,10 +300,24 @@ export function ReportsPage() {
         endDate: p.endDate,
         memberCount: projMembers.length,
         totalMandays,
+        planMandays: Number(p.totalMandays || 0),
+        isBilled: Boolean(p.isBilled),
+        poNumber: p.poNumber || '-',
+        soNumber: p.soNumber || '-',
+        description: p.description || '',
+        repositoryLink: p.repositoryLink || '-',
+        timelineLink: p.timelineLink || '-',
+        remarks: p.remarks || '-',
+        updatedAt: p.updatedAt || p.createdAt || '',
+        picInternal: p.picInternal || '-',
+        members: projMembers,
       };
     }).filter((p: any) => {
       // Filter by Status
       if (projectStatusFilter !== 'ALL' && p.status !== projectStatusFilter) return false;
+      // Filter by Billing Status (Semua, Ditagih, Belum Ditagih)
+      if (projectBillingFilter === 'BILLED' && !p.isBilled) return false;
+      if (projectBillingFilter === 'UNBILLED' && p.isBilled) return false;
       // Filter by Master Data
       if (projectCompanyFilter && p.companyId !== projectCompanyFilter) return false;
       if (projectDepartmentFilter && p.departmentId !== projectDepartmentFilter) return false;
@@ -390,6 +407,8 @@ export function ReportsPage() {
       { key: 'Customer', value: selectedProject.customer || '-' },
       { key: 'Platform', value: selectedProject.platform || '-' },
       { key: 'Status', value: selectedProject.status || '-' },
+      { key: 'Status Tagihan', value: selectedProject.isBilled ? 'Ditagih' : 'Belum Ditagih' },
+      { key: 'Mandays Plan', value: selectedProject.totalMandays || 0 },
       { key: 'Report Date', value: new Date().toLocaleDateString() }
     ];
 
@@ -469,35 +488,199 @@ export function ReportsPage() {
   };
 
   const handleExportOverallProjects = (filteredProjects: any[]) => {
+    const HEADERS = [
+      'NO',
+      'PROJECT NAME',
+      'NOMOR PO',
+      'NOMOR SO',
+      'PIC TSEL',
+      'DESCRIPTION APPLICATION',
+      'MANDAYS PLAN',
+      'MANDAYS ACTUAL',
+      'STATUS',
+      'PLATFORM',
+      'START DATE',
+      'END DATE',
+      'BUSINESS ANALYST',
+      'UI/UX',
+      'DEVELOPER FE',
+      'DEVELOPER BE',
+      'LINK REPOSITORY',
+      'LINK TIMELINE',
+      'REMARKS',
+      'STATUS TAGIHAN'
+    ];
+
+    const rows: any[][] = [];
+    rows.push(HEADERS);
+
+    filteredProjects.forEach((p, idx) => {
+      const projMembers = p.members || allProjectMembers[p.id] || [];
+
+      // Extract names per role matching Resource Allocation roles:
+      // BUSINESS ANALYST : Business Analyst (code: BA)
+      // UI/UX : UI/UX Designer (code: UIUX)
+      // DEVELOPER FE : Frontend Developer (code: DEV_FE)
+      // DEVELOPER BE : Backend Developer (code: DEV_BE)
+      const getMemberNamesForRole = (targetRole: 'BA' | 'UIUX' | 'DEV_FE' | 'DEV_BE') => {
+        const matched = projMembers.filter((m: any) => {
+          const code = (m.role?.code || m.roleCode || '').toUpperCase().trim();
+          const name = (m.role?.name || m.roleName || '').toLowerCase().trim();
+
+          if (targetRole === 'BA') {
+            return code === 'BA' || name === 'business analyst' || name.startsWith('business analyst') || (name.includes('analyst') && !name.includes('back'));
+          }
+          if (targetRole === 'UIUX') {
+            return code === 'UIUX' || name === 'ui/ux designer' || name === 'ui/ux' || name.includes('ui/ux') || name.includes('designer');
+          }
+          if (targetRole === 'DEV_FE') {
+            return code === 'DEV_FE' || name === 'frontend developer' || name === 'developer front-end' || name.includes('front-end') || name.includes('frontend');
+          }
+          if (targetRole === 'DEV_BE') {
+            return code === 'DEV_BE' || code === 'DEV_FULLSTACK' || name === 'backend developer' || name === 'developer back-end' || name.includes('back-end') || name.includes('backend') || name.includes('fullstack');
+          }
+          return false;
+        });
+
+        const names = matched.map((m: any) => m.user?.fullName || m.user?.full_name || m.userName || m.user?.email || '').filter(Boolean);
+        const uniqueNames = Array.from(new Set(names));
+        return uniqueNames.length > 0 ? uniqueNames.join('\n') : '-';
+      };
+
+      const ba = getMemberNamesForRole('BA');
+      const uiux = getMemberNamesForRole('UIUX');
+      const fe = getMemberNamesForRole('DEV_FE');
+      const be = getMemberNamesForRole('DEV_BE');
+
+      const picTsel = p.customer && p.businessOwnerName && p.businessOwnerName !== '-'
+        ? `${p.customer}\n(${p.businessOwnerName})`
+        : (p.businessOwnerName && p.businessOwnerName !== '-' ? p.businessOwnerName : p.customer);
+
+      const mandaysPlan = Math.round(Number(p.planMandays !== undefined ? p.planMandays : 0));
+      const mandaysActual = Math.round(Number(p.totalMandays !== undefined ? p.totalMandays : 0));
+      const statusTagihan = p.isBilled ? 'Ditagih' : 'Belum Ditagih';
+
+      rows.push([
+        idx + 1,
+        p.name || '',
+        p.poNumber || '-',
+        p.soNumber || '-',
+        picTsel || '-',
+        p.description || '-',
+        mandaysPlan,
+        mandaysActual,
+        (p.status || 'PLANNING').toUpperCase(),
+        p.platform || '-',
+        p.startDate ? p.startDate.substring(0, 10) : '-',
+        p.endDate ? p.endDate.substring(0, 10) : '-',
+        ba,
+        uiux,
+        fe,
+        be,
+        p.repositoryLink || '-',
+        p.timelineLink || '-',
+        p.remarks || '-',
+        statusTagihan
+      ]);
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+
+    // Set column widths matching LIST Project HCM template
+    ws['!cols'] = [
+      { wch: 6 },  // NO
+      { wch: 35 }, // PROJECT NAME
+      { wch: 20 }, // NOMOR PO
+      { wch: 18 }, // NOMOR SO
+      { wch: 25 }, // PIC TSEL
+      { wch: 45 }, // DESCRIPTION APPLICATION
+      { wch: 16 }, // MANDAYS PLAN
+      { wch: 16 }, // MANDAYS ACTUAL
+      { wch: 16 }, // STATUS
+      { wch: 24 }, // PLATFORM
+      { wch: 14 }, // START DATE
+      { wch: 14 }, // END DATE
+      { wch: 22 }, // BUSINESS ANALYST
+      { wch: 20 }, // UI/UX
+      { wch: 22 }, // DEVELOPER FE
+      { wch: 22 }, // DEVELOPER BE
+      { wch: 30 }, // LINK REPOSITORY
+      { wch: 30 }, // LINK TIMELINE
+      { wch: 35 }, // REMARKS
+      { wch: 18 }, // STATUS TAGIHAN
+    ];
+
+    // Set row height for header
+    ws['!rows'] = [{ hpt: 32 }];
+
+    const borderStyle = {
+      top: { style: 'thin', color: { rgb: 'D1D5DB' } },
+      bottom: { style: 'thin', color: { rgb: 'D1D5DB' } },
+      left: { style: 'thin', color: { rgb: 'D1D5DB' } },
+      right: { style: 'thin', color: { rgb: 'D1D5DB' } },
+    };
+
+    // Apply cell styles with xlsx-js-style
+    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:T1');
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      for (let C = range.s.c; C <= range.e.c; ++C) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!ws[cellAddress]) continue;
+
+        if (R === 0) {
+          // Header Row
+          ws[cellAddress].s = {
+            fill: { fgColor: { rgb: '1F4E79' } },
+            font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+            border: borderStyle,
+          };
+        } else {
+          // Data Rows
+          const isLeftAligned = [1, 4, 5, 16, 17, 18].includes(C); // Name, PIC, Desc, Links, Remarks
+          const isStatusTagihanCol = C === 19;
+          const bgSoft = R % 2 === 0 ? 'F9FAFB' : 'FFFFFF';
+
+          ws[cellAddress].s = {
+            fill: { fgColor: { rgb: bgSoft } },
+            font: {
+              name: 'Calibri',
+              sz: 9,
+              bold: C === 1 || C === 6 || C === 7 || isStatusTagihanCol, // Bold for name, mandays & status tagihan
+              color: isStatusTagihanCol
+                ? (ws[cellAddress].v === 'Ditagih' ? { rgb: '047857' } : { rgb: 'B45309' })
+                : { rgb: '111827' }
+            },
+            alignment: {
+              horizontal: isLeftAligned ? 'left' : 'center',
+              vertical: 'center',
+              wrapText: true
+            },
+            border: borderStyle,
+          };
+        }
+      }
+    }
+
     const metaData = [
       { key: 'Rentang Tanggal', value: (projectStartDate || projectEndDate) ? `${projectStartDate || '-'} s/d ${projectEndDate || '-'}` : 'Semua Tanggal' },
       { key: 'Filter Status Project', value: projectStatusFilter },
-      { key: 'Total Mandays', value: filteredProjects.reduce((sum, p) => sum + p.totalMandays, 0) },
+      { key: 'Filter Status Penagihan', value: projectBillingFilter === 'ALL' ? 'Semua' : (projectBillingFilter === 'BILLED' ? 'Ditagih' : 'Belum Ditagih') },
+      { key: 'Total Project', value: filteredProjects.length },
+      { key: 'Total Mandays Plan', value: filteredProjects.reduce((sum, p) => sum + (p.planMandays || 0), 0) },
+      { key: 'Total Mandays Actual', value: filteredProjects.reduce((sum, p) => sum + (p.totalMandays || 0), 0) },
+      { key: 'Total Mandays Ditagih', value: filteredProjects.filter(p => p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays || 0), 0) },
+      { key: 'Total Mandays Belum Ditagih', value: filteredProjects.filter(p => !p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays || 0), 0) },
       { key: 'Report Date', value: new Date().toLocaleDateString() }
     ];
 
-    const projectRows = filteredProjects.map(p => ({
-      'Project Code': p.projectCode,
-      'Nama Project': p.name,
-      'Platform': p.platform,
-      'Customer / Company': p.customer,
-      'Department': p.departmentName,
-      'Client PIC (Business Owner)': p.businessOwnerName,
-      'Status': p.status,
-      'Tanggal Mulai': p.startDate ? p.startDate.substring(0, 10) : '-',
-      'Tanggal Selesai': p.endDate ? p.endDate.substring(0, 10) : '-',
-      'Jumlah Member': p.memberCount,
-      'Total Mandays': p.totalMandays
-    }));
-
-    const wb = XLSX.utils.book_new();
     const wsMeta = XLSX.utils.json_to_sheet(metaData);
-    const wsProjects = XLSX.utils.json_to_sheet(projectRows);
 
+    XLSX.utils.book_append_sheet(wb, ws, 'List Project HCM (2026)');
     XLSX.utils.book_append_sheet(wb, wsMeta, 'Filter & Ringkasan');
-    XLSX.utils.book_append_sheet(wb, wsProjects, 'Rekap Project');
 
-    const fileName = `Report_Overall_Projects_Mandays_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const fileName = `LIST_Project_HCM_${new Date().toISOString().slice(0, 10)}.xlsx`;
     XLSX.writeFile(wb, fileName);
   };
 
@@ -556,6 +739,10 @@ export function ReportsPage() {
   const overallSupportFiltered = getOverallSupportData();
 
   const overallTotalProjectMandays = overallProjectsFiltered.reduce((sum, p) => sum + p.totalMandays, 0);
+  const overallTotalPlanMandays = overallProjectsFiltered.reduce((sum, p) => sum + (p.planMandays || 0), 0);
+  const overallBilledProjectMandays = overallProjectsFiltered.filter(p => p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays), 0);
+  const overallUnbilledProjectMandays = overallProjectsFiltered.filter(p => !p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays), 0);
+  const overallBilledCount = overallProjectsFiltered.filter(p => p.isBilled).length;
 
   return (
     <div className="flex flex-col gap-6 w-full pb-12">
@@ -631,7 +818,7 @@ export function ReportsPage() {
                       <span>Filter Rentang Waktu & Status (Project)</span>
                     </h3>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                       <div className="flex flex-col gap-1.5">
                         <label className="text-xs font-bold text-on-background">Tanggal Mulai</label>
                         <input
@@ -675,6 +862,18 @@ export function ReportsPage() {
                           <option value="CLOSED">CLOSED</option>
                           <option value="ON HOLD">ON HOLD</option>
                           <option value="CANCELLED">CANCELLED</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-bold text-on-background">Status Penagihan</label>
+                        <select
+                          value={projectBillingFilter}
+                          onChange={(e) => setProjectBillingFilter(e.target.value as any)}
+                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 font-medium"
+                        >
+                          <option value="ALL">Semua</option>
+                          <option value="BILLED">Ditagih</option>
+                          <option value="UNBILLED">Belum Ditagih</option>
                         </select>
                       </div>
                     </div>
@@ -743,6 +942,7 @@ export function ReportsPage() {
                           setProjectStartDate(getStartOfYearString());
                           setProjectEndDate(getTodayString());
                           setProjectStatusFilter('ALL');
+                          setProjectBillingFilter('ALL');
                           setProjectCompanyFilter('');
                           setProjectDepartmentFilter('');
                           setProjectBusinessOwnerFilter('');
@@ -769,15 +969,52 @@ export function ReportsPage() {
                     </div>
                   ) : (
                     <>
-                      {/* Metric Card */}
-                      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4 max-w-sm">
-                        <div className="p-3 rounded-xl bg-primary/10 text-primary border border-primary/20">
-                          <Briefcase className="w-5 h-5" />
+                      {/* Metric Cards */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
+                          <div className="p-3 rounded-xl bg-primary/10 text-primary border border-primary/20">
+                            <Briefcase className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-bold text-secondary uppercase tracking-wider block">Total Mandays Project</span>
+                            <span className="text-xl font-bold text-primary">{Math.round(overallTotalProjectMandays)} md</span>
+                            <span className="text-[10px] text-secondary block mt-0.5">Plan: {Math.round(overallTotalPlanMandays)} md • {overallProjectsFiltered.length} project</span>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-[11px] font-bold text-secondary uppercase tracking-wider block">Total Mandays Semua Project</span>
-                          <span className="text-xl font-bold text-primary">{Math.round(overallTotalProjectMandays)} md</span>
-                          <span className="text-[10px] text-secondary block mt-0.5">Dari {overallProjectsFiltered.length} project</span>
+
+                        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
+                          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                            <Check className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-bold text-secondary uppercase tracking-wider block">Mandays Ditagih</span>
+                            <span className="text-xl font-bold text-emerald-600">{Math.round(overallBilledProjectMandays)} md</span>
+                            <span className="text-[10px] text-secondary block mt-0.5">{overallBilledCount} project ditagih</span>
+                          </div>
+                        </div>
+
+                        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
+                          <div className="p-3 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                            <Clock className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-bold text-secondary uppercase tracking-wider block">Mandays Belum Ditagih</span>
+                            <span className="text-xl font-bold text-amber-600">{Math.round(overallUnbilledProjectMandays)} md</span>
+                            <span className="text-[10px] text-secondary block mt-0.5">{overallProjectsFiltered.length - overallBilledCount} project pending</span>
+                          </div>
+                        </div>
+
+                        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
+                          <div className="p-3 rounded-xl bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                            <Award className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-bold text-secondary uppercase tracking-wider block">Rasio Ditagih</span>
+                            <span className="text-xl font-bold text-on-background">
+                              {overallProjectsFiltered.length > 0 ? Math.round((overallBilledCount / overallProjectsFiltered.length) * 100) : 0}%
+                            </span>
+                            <span className="text-[10px] text-secondary block mt-0.5">{overallBilledCount} dari {overallProjectsFiltered.length} project</span>
+                          </div>
                         </div>
                       </div>
 
@@ -795,8 +1032,10 @@ export function ReportsPage() {
                                 <th className="px-6 py-3.5">Platform</th>
                                 <th className="px-6 py-3.5">Customer</th>
                                 <th className="px-6 py-3.5">Status</th>
+                                <th className="px-6 py-3.5">Status Tagihan</th>
+                                <th className="px-6 py-3.5 text-right">Mandays Plan</th>
+                                <th className="px-6 py-3.5 text-right">Mandays Actual</th>
                                 <th className="px-6 py-3.5 text-center">Jumlah Member</th>
-                                <th className="px-6 py-3.5 text-right">Total Mandays</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-outline-variant/60 font-medium">
@@ -810,25 +1049,44 @@ export function ReportsPage() {
                                     <td className="px-6 py-4 whitespace-nowrap">
                                       <StatusBadge status={p.status || 'PLANNING'} />
                                     </td>
+                                    <td className="px-6 py-4 whitespace-nowrap">
+                                      {p.isBilled ? (
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                                          Ditagih
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                                          Belum Ditagih
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="px-6 py-4 text-right font-mono font-bold text-on-background">
+                                      {Math.round(p.planMandays || 0)} md
+                                    </td>
+                                    <td className="px-6 py-4 text-right font-mono font-bold text-primary">
+                                      {Math.round(p.totalMandays || 0)} md
+                                    </td>
                                     <td className="px-6 py-4 text-center font-mono text-secondary">{p.memberCount} orang</td>
-                                    <td className="px-6 py-4 text-right font-mono font-bold text-primary">{Math.round(p.totalMandays)} md</td>
                                   </tr>
                                 ))
                               ) : (
                                 <tr>
-                                  <td colSpan={7} className="px-6 py-8 text-center text-secondary">
+                                  <td colSpan={9} className="px-6 py-8 text-center text-secondary">
                                     Tidak ada data project yang sesuai dengan filter.
                                   </td>
                                 </tr>
                               )}
                               {overallProjectsFiltered.length > 0 && (
                                 <tr className="font-bold bg-surface-container-high/20 border-t border-outline-variant text-on-background">
-                                  <td className="px-6 py-4" colSpan={5}>Total Project Mandays</td>
-                                  <td className="px-6 py-4 text-center font-mono text-secondary">
-                                    {overallProjectsFiltered.reduce((sum, p) => sum + p.memberCount, 0)} orang
+                                  <td className="px-6 py-4" colSpan={6}>Total Project Mandays</td>
+                                  <td className="px-6 py-4 text-right font-mono text-on-background">
+                                    {Math.round(overallTotalPlanMandays)} md
                                   </td>
                                   <td className="px-6 py-4 text-right font-mono text-primary">
                                     {Math.round(overallTotalProjectMandays)} md
+                                  </td>
+                                  <td className="px-6 py-4 text-center font-mono text-secondary">
+                                    {overallProjectsFiltered.reduce((sum, p) => sum + p.memberCount, 0)} orang
                                   </td>
                                 </tr>
                               )}
@@ -878,7 +1136,7 @@ export function ReportsPage() {
                     ) : (
                       <>
                         {/* Summary Cards */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
                             <div className="p-3 rounded-xl bg-primary/10 text-primary border border-primary/20">
                               <Users className="w-5 h-5" />
@@ -897,6 +1155,26 @@ export function ReportsPage() {
                               <span className="text-xl font-bold text-emerald-600">{Math.round(projectTotalAktual)} md</span>
                             </div>
                           </div>
+                          {(() => {
+                            const curProject = projects.find(p => p.id === selectedProjectId);
+                            const isBilled = Boolean(curProject?.isBilled);
+                            return (
+                              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
+                                <div className={`p-3 rounded-xl border ${isBilled ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'}`}>
+                                  <Check className="w-5 h-5" />
+                                </div>
+                                <div>
+                                  <span className="text-[11px] font-bold text-secondary uppercase tracking-wider block">Status Penagihan</span>
+                                  <span className={`text-xl font-bold ${isBilled ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                    {isBilled ? 'Ditagih' : 'Belum Ditagih'}
+                                  </span>
+                                  <span className="text-[10px] text-secondary block mt-0.5">
+                                    {isBilled ? `${Math.round(curProject?.totalMandays || 0)} md ditagihkan` : '0 md ditagihkan'}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         {/* Detail Table */}

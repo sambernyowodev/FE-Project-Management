@@ -694,12 +694,14 @@ export type Database = {
           end_date: string | null
           id: string
           is_active: boolean
+          is_billed: boolean
           parent_project_id: string | null
           pic_client: string | null
           pic_internal: string | null
           project_id: string
           remarks: string | null
           repository_link: string | null
+          so_number: string | null
           start_date: string | null
           status: Database["public"]["Enums"]["project_status"]
           timeline_link: string | null
@@ -716,12 +718,14 @@ export type Database = {
           end_date?: string | null
           id?: string
           is_active?: boolean
+          is_billed?: boolean
           parent_project_id?: string | null
           pic_client?: string | null
           pic_internal?: string | null
           project_id: string
           remarks?: string | null
           repository_link?: string | null
+          so_number?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           timeline_link?: string | null
@@ -738,12 +742,14 @@ export type Database = {
           end_date?: string | null
           id?: string
           is_active?: boolean
+          is_billed?: boolean
           parent_project_id?: string | null
           pic_client?: string | null
           pic_internal?: string | null
           project_id?: string
           remarks?: string | null
           repository_link?: string | null
+          so_number?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           timeline_link?: string | null

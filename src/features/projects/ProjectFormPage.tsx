@@ -78,7 +78,8 @@ export function ProjectFormPage() {
     repositoryLink: '',
     timelineLink: '',
     remarks: '',
-    poId: ''
+    poId: '',
+    isBilled: false
   });
 
   const { data: departments = [] } = useGetDepartments(formData.companyId || undefined);
@@ -124,7 +125,8 @@ export function ProjectFormPage() {
         repositoryLink: project.repositoryLink || '',
         timelineLink: project.timelineLink || '',
         remarks: project.remarks || '',
-        poId: project.poId || ''
+        poId: project.poId || '',
+        isBilled: Boolean(project.isBilled)
       });
       setSelectedMasterId(project.projectId ? String(project.projectId) : '');
     }
@@ -258,6 +260,7 @@ export function ProjectFormPage() {
         timelineLink: formData.timelineLink || undefined,
         remarks: formData.remarks || undefined,
         poId: formData.poId || undefined,
+        isBilled: formData.isBilled,
       };
 
       if (isEditing) {
@@ -846,6 +849,35 @@ export function ProjectFormPage() {
                       className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm bg-surface-container-high/50 text-secondary cursor-not-allowed focus:outline-none"
                       placeholder="Otomatis"
                     />
+                  </div>
+
+                  {/* Status Penagihan Checklist */}
+                  <div className="border-t border-outline-variant pt-4 flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-secondary uppercase tracking-wider">Status Penagihan</h3>
+                      {formData.isBilled ? (
+                        <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+                          Ditagih
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                          Belum Ditagih
+                        </span>
+                      )}
+                    </div>
+                    <label className="flex items-center gap-3 p-3 bg-surface-container-low border border-outline-variant rounded-xl cursor-pointer hover:bg-surface-container transition-colors">
+                      <input
+                        type="checkbox"
+                        name="isBilled"
+                        checked={formData.isBilled}
+                        onChange={(e) => setFormData(prev => ({ ...prev, isBilled: e.target.checked }))}
+                        className="w-4 h-4 rounded text-primary focus:ring-primary border-outline-variant cursor-pointer accent-primary"
+                      />
+                      <div className="flex flex-col">
+                        <span className="text-sm font-semibold text-on-background">Sudah Ditagih</span>
+                        <span className="text-xs text-secondary">Tandai jika project ini sudah ditagihkan ke klien</span>
+                      </div>
+                    </label>
                   </div>
                 </div>
               </div>
