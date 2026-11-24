@@ -94,6 +94,10 @@ export const projectsApi = {
               query = query.eq('department_id', val);
             } else if (key === 'businessOwnerId') {
               query = query.eq('business_owner_id', val);
+            } else if (key === 'picClient') {
+              query = query.ilike('pic_client', `%${val}%`);
+            } else if (key === 'picInternal') {
+              query = query.ilike('pic_internal', `%${val}%`);
             } else if (key === 'projectCode') {
               query = query.ilike('project.project_code', `%${val}%`);
             } else if (key === 'name') {

@@ -16,6 +16,7 @@ import {
 import { useGetResourceManagement } from '@/modules/resources/hooks/useResources';
 import { ResourceStatsCards } from './components/ResourceStatsCards';
 import { ResourceDetailModal } from './components/ResourceDetailModal';
+import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import type { ResourceMember } from '@/modules/resources/types';
 
 export function ResourceManagementPage() {
@@ -231,13 +232,13 @@ export function ResourceManagementPage() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-surface-container-low border-b border-outline-variant text-secondary font-bold uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Nama</th>
-                    <th className="py-3.5 px-4">Role Utama</th>
-                    <th className="py-3.5 px-4">Status Pekerjaan</th>
-                    <th className="py-3.5 px-4">Project Aktif</th>
-                    <th className="py-3.5 px-4">Support Aktif</th>
-                    <th className="py-3.5 px-4 text-center">Riwayat Project/Support</th>
-                    <th className="py-3.5 px-4 text-right">Aksi</th>
+                    <th className="py-3.5 px-4 w-[21%] min-w-[200px]">Nama</th>
+                    <th className="py-3.5 px-4 w-[12%] min-w-[120px]">Role Utama</th>
+                    <th className="py-3.5 px-4 w-[13%] min-w-[130px]">Status Pekerjaan</th>
+                    <th className="py-3.5 px-4 w-[24%] min-w-[220px]">Project Aktif</th>
+                    <th className="py-3.5 px-4 w-[18%] min-w-[180px]">Support Aktif</th>
+                    <th className="py-3.5 px-4 w-[12%] min-w-[100px] text-center">Riwayat Project/Support</th>
+                    <th className="py-3.5 px-4 w-[80px] min-w-[80px] text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant/60">
@@ -247,8 +248,8 @@ export function ResourceManagementPage() {
                       className="hover:bg-surface-container-low/50 transition-colors group"
                     >
                       {/* Member Profile */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3 min-w-[200px]">
+                      <td className="py-3.5 px-4 align-top">
+                        <div className="flex items-center gap-3 min-w-[190px]">
                           <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${getAvatarBg(resource.id)} text-white font-bold text-xs flex items-center justify-center shadow-inner shrink-0`}>
                             {getInitials(resource.fullName)}
                           </div>
@@ -271,14 +272,14 @@ export function ResourceManagementPage() {
                       </td>
 
                       {/* Role */}
-                      <td className="py-3.5 px-4 font-semibold text-secondary">
+                      <td className="py-3.5 px-4 align-top font-semibold text-secondary">
                         <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-surface-container-high border border-outline-variant text-[11px] text-on-background font-medium">
                           {resource.primaryRole}
                         </span>
                       </td>
 
                       {/* Workload Status Badge */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 align-top">
                         {resource.isIdle ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -293,23 +294,23 @@ export function ResourceManagementPage() {
                       </td>
 
                       {/* Active Projects */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 align-top">
                         {resource.activeProjects.length === 0 ? (
                           <span className="text-secondary/60 italic text-[11px]">- Tidak ada -</span>
                         ) : (
-                          <div className="flex flex-col gap-1.5 max-w-xs">
+                          <div className="w-full flex flex-col gap-1.5">
                             {resource.activeProjects.map((p) => (
                               <div
                                 key={p.id}
-                                className="p-1.5 rounded-lg bg-surface border border-outline-variant flex items-center justify-between gap-2 text-[11px]"
+                                className="w-full p-2 rounded-lg bg-surface border border-outline-variant flex items-center justify-between gap-2 text-[11px] hover:border-primary/30 transition-colors shadow-2xs"
                               >
-                                <div className="flex items-center gap-1.5 truncate">
+                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                   <span className="font-mono font-bold text-primary shrink-0">{p.projectCode}</span>
-                                  <span className="text-on-background font-medium truncate">{p.projectName}</span>
+                                  <span className="text-on-background font-medium truncate" title={p.projectName}>{p.projectName}</span>
                                 </div>
-                                <span className="text-[10px] text-secondary font-mono shrink-0">
-                                  {p.progressPct || 0}%
-                                </span>
+                                <div className="shrink-0">
+                                  <StatusBadge status={p.status || 'PLANNING'} className="text-[10px] px-2 py-0.5" />
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -317,23 +318,23 @@ export function ResourceManagementPage() {
                       </td>
 
                       {/* Active Supports */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 align-top">
                         {resource.activeSupports.length === 0 ? (
                           <span className="text-secondary/60 italic text-[11px]">- Tidak ada -</span>
                         ) : (
-                          <div className="flex flex-col gap-1.5 max-w-xs">
+                          <div className="w-full flex flex-col gap-1.5">
                             {resource.activeSupports.map((s) => (
                               <div
                                 key={s.id}
-                                className="p-1.5 rounded-lg bg-surface border border-purple-500/20 flex items-center justify-between gap-2 text-[11px]"
+                                className="w-full p-2 rounded-lg bg-surface border border-purple-500/20 flex items-center justify-between gap-2 text-[11px] hover:border-purple-500/40 transition-colors shadow-2xs"
                               >
-                                <div className="flex items-center gap-1.5 truncate">
+                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                   <span className="font-mono font-bold text-purple-600 shrink-0">{s.ticketCode}</span>
-                                  <span className="text-on-background font-medium truncate">{s.issueTitle}</span>
+                                  <span className="text-on-background font-medium truncate" title={s.issueTitle}>{s.issueTitle}</span>
                                 </div>
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 font-bold shrink-0">
-                                  {s.status}
-                                </span>
+                                <div className="shrink-0">
+                                  <StatusBadge status={s.status || 'OPEN'} className="text-[10px] px-2 py-0.5" />
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -341,7 +342,7 @@ export function ResourceManagementPage() {
                       </td>
 
                       {/* Completed History */}
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3.5 px-4 align-top text-center">
                         <div className="inline-flex flex-col items-center">
                           <span className="font-bold text-on-background font-mono text-sm">
                             {resource.completedProjectCount + resource.completedSupportCount}
@@ -353,7 +354,7 @@ export function ResourceManagementPage() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 align-top text-right">
                         <button
                           onClick={() => handleOpenDetail(resource)}
                           className="inline-flex items-center gap-1 px-3 py-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low text-primary rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer"

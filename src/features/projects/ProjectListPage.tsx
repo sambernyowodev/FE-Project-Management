@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Edit, Trash2, Calendar } from 'lucide-react';
 import { useGetProjects, useDeleteProject } from '@/modules/projects/hooks/useProjects';
@@ -6,6 +6,7 @@ import { useGetPurchaseOrders } from '@/modules/purchase-orders/hooks/usePurchas
 import { useGetCompanies } from '@/modules/master/companies/hooks/useCompanies';
 import { useGetDepartments } from '@/modules/master/departments/hooks/useDepartments';
 import { useGetBusinessOwners } from '@/modules/master/business-owners/hooks/useBusinessOwners';
+import { useGetUsers } from '@/modules/master/users/hooks/useUsers';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
@@ -31,28 +32,30 @@ export function ProjectListPage() {
   // Master data queries
   const { data: companies = [] } = useGetCompanies();
   const { data: rawDepartments = [] } = useGetDepartments(selectedCompany || undefined);
+  const { data: usersRes } = useGetUsers({ perPage: 100 });
+  const users = usersRes?.data || [];
 
   // Departments strictly based on selectedCompany
   const departments = selectedCompany
     ? rawDepartments.filter(d => !d.companyId || d.companyId === selectedCompany)
     : [];
 
-  // Business owners strictly based on BOTH selectedCompany and selectedDepartment
+  // Business owners: filtered if company/dept is selected, otherwise all available
   const { data: rawBusinessOwners = [] } = useGetBusinessOwners({
     companyId: selectedCompany || undefined,
     departmentId: selectedDepartment || undefined,
   });
 
-  const businessOwners = (selectedCompany && selectedDepartment)
+  const businessOwners = (selectedCompany || selectedDepartment)
     ? rawBusinessOwners.filter(b => {
-        const matchesDept = b.departmentId === selectedDepartment;
+        const matchesDept = !selectedDepartment || b.departmentId === selectedDepartment;
         const matchesComp = !selectedCompany ||
           b.department?.companyId === selectedCompany ||
           b.department?.company?.id === selectedCompany ||
           departments.some(d => d.id === b.departmentId && (!d.companyId || d.companyId === selectedCompany));
         return matchesDept && matchesComp;
       })
-    : [];
+    : rawBusinessOwners;
 
   const filterString = Object.keys(filters).length > 0 ? JSON.stringify(filters) : undefined;
 
@@ -91,6 +94,20 @@ export function ProjectListPage() {
 
   const projects = data?.data || [];
   const totalItems = data?.meta?.total || 0;
+
+  const picInternalFilterOptions = useMemo(() => {
+    const names = new Set<string>();
+    users.forEach((u: any) => {
+      if (u.fullName) names.add(u.fullName);
+    });
+    projects.forEach((p: any) => {
+      if (p.picInternal && p.picInternal !== '-') names.add(p.picInternal);
+    });
+    return Array.from(names).sort().map(name => ({
+      label: name,
+      value: name,
+    }));
+  }, [users, projects]);
 
   const handleSortChange = (sortingState: SortingState) => {
     if (sortingState.length > 0) {
@@ -191,10 +208,7 @@ export function ProjectListPage() {
       accessorKey: 'businessOwnerId',
       meta: {
         filterOptions: businessOwnerFilterOptions,
-        filterDisabled: !selectedDepartment,
-        filterPlaceholder: !selectedCompany
-          ? '-- Pilih Company dahulu --'
-          : (!selectedDepartment ? '-- Pilih Department dahulu --' : 'All PIC Client'),
+        filterPlaceholder: 'All PIC Client',
       },
       cell: ({ row }) => (
         <div className="flex flex-col">
@@ -207,6 +221,20 @@ export function ProjectListPage() {
             </span>
           )}
         </div>
+      ),
+    },
+    {
+      id: 'picInternal',
+      header: 'PIC Internal',
+      accessorKey: 'picInternal',
+      meta: {
+        filterOptions: picInternalFilterOptions,
+        filterPlaceholder: 'All PIC Internal',
+      },
+      cell: ({ row }) => (
+        <span className="font-medium text-on-background">
+          {row.original.picInternal || '-'}
+        </span>
       ),
     },
     {
