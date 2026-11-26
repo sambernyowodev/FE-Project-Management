@@ -21,6 +21,7 @@ import {
   Database,
   BookUser,
   CalendarDays,
+  AppWindow,
   X
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
@@ -41,7 +42,7 @@ const masterNavigation = [
   { name: 'Department', href: '/master/departments', icon: Network },
   { name: 'Business Owner', href: '/master/business-owners', icon: UserCheck },
   { name: 'Members', href: '/master/members', icon: Users },
-  { name: 'Projects', href: '/master/projects', icon: FolderKanban },
+  { name: 'Aplikasi', href: '/master/applications', icon: AppWindow },
   { name: 'Roles', href: '/master/roles', icon: Shield },
   { name: 'Role Rates', href: '/master/role-rates', icon: Coins },
   { name: 'Holidays', href: '/master/holidays', icon: CalendarDays },

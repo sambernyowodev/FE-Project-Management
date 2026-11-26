@@ -5,6 +5,10 @@ export type Project = Entity<'ProjectResponseDto'> & {
   description?: string;
   platform?: string;
   projectCode: string;
+  applicationId: string;
+  application?: { id: string; name: string; code?: string; platform?: string | null } | null;
+  projectId?: string;
+  project?: { id: string; name: string; code?: string; platform?: string | null } | null;
   poId?: string;
   poNumber?: string;
   companyId?: string | null;
@@ -18,7 +22,6 @@ export type Project = Entity<'ProjectResponseDto'> & {
   actualEnd?: string | null;
   actualMandays?: number;
   isBilled?: boolean;
-  soNumber?: string | null;
 };
 export type ProjectMember = Omit<Entity<'ProjectMemberResponseDto'>, 'projectId' | 'userId' | 'roleId'> & {
   projectId: string;

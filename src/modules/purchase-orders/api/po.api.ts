@@ -35,9 +35,10 @@ const mapPO = (p: any): PurchaseOrder => {
       remarks: pop.remarks || '',
       project: pop.projects ? {
         id: pop.projects.id,
-        project: pop.projects.master_projects ? {
-          name: pop.projects.master_projects.name
-        } : undefined
+        name: pop.projects.name,
+        project: {
+          name: pop.projects.name || pop.projects.application?.name || pop.projects.master_projects?.name || ''
+        }
       } : undefined
     })) : [],
   } as any;
@@ -47,7 +48,7 @@ export const poApi = {
   getPurchaseOrders: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: PurchaseOrder[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
     let query = supabase
       .from('purchase_orders')
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, master_projects(name)))', { count: 'exact' });
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))', { count: 'exact' });
 
     if (params?.search) {
       query = query.or(`po_name.ilike.%${params.search}%,po_number.ilike.%${params.search}%`);
@@ -116,7 +117,7 @@ export const poApi = {
   getPurchaseOrder: async (id: string): Promise<PurchaseOrder> => {
     const { data, error } = await supabase
       .from('purchase_orders')
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, master_projects(name)))')
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))')
       .eq('id', id)
       .single();
 
@@ -160,7 +161,7 @@ export const poApi = {
     const { data: newPo, error } = await supabase
       .from('purchase_orders')
       .insert(payload)
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, master_projects(name)))')
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))')
       .single();
 
     if (error) throw error;
@@ -185,7 +186,7 @@ export const poApi = {
       .from('purchase_orders')
       .update(payload)
       .eq('id', id)
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, master_projects(name)))')
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))')
       .single();
 
     if (error) throw error;
@@ -227,7 +228,7 @@ export const poApi = {
   getPurchaseOrdersByProject: async (projectId: string): Promise<PurchaseOrder[]> => {
     const { data, error } = await supabase
       .from('po_projects')
-      .select('purchase_orders(*, po_projects(*, projects(*, master_projects(name))))')
+      .select('purchase_orders(*, po_projects(*, projects(*, application:master_applications(name))))')
       .eq('project_id', projectId);
 
     if (error) throw error;
@@ -237,7 +238,7 @@ export const poApi = {
   getProjectsWithoutPO: async (): Promise<any[]> => {
     const { data: allProjects, error: err1 } = await supabase
       .from('projects')
-      .select('id, total_mandays, master_projects(name)');
+      .select('id, name, total_mandays, application:master_applications(name)');
 
     const { data: assignedProjects, error: err2 } = await supabase
       .from('po_projects')
@@ -253,7 +254,9 @@ export const poApi = {
       .map(p => ({
         id: p.id,
         totalMandays: Number(p.total_mandays || 0),
-        project: p.master_projects ? { name: Array.isArray(p.master_projects) ? p.master_projects[0]?.name : (p.master_projects as any).name } : undefined
+        project: {
+          name: p.name || (Array.isArray((p as any).application) ? (p as any).application[0]?.name : (p as any).application?.name) || 'Unnamed Project'
+        }
       }));
   },
 

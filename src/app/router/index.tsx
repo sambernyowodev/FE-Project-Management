@@ -19,8 +19,8 @@ import { RoleRateListPage } from '@/features/master/role-rates/RoleRateListPage'
 import { RoleRateFormPage } from '@/features/master/role-rates/RoleRateFormPage';
 import { MemberListPage } from '@/features/master/members/MemberListPage';
 import { MemberFormPage } from '@/features/master/members/MemberFormPage';
-import { MasterProjectListPage } from '@/features/master/projects/MasterProjectListPage';
-import { MasterProjectFormPage } from '@/features/master/projects/MasterProjectFormPage';
+import { MasterApplicationListPage } from '@/features/master/applications/MasterApplicationListPage';
+import { MasterApplicationFormPage } from '@/features/master/applications/MasterApplicationFormPage';
 import { RoleListPage } from '@/features/master/roles/RoleListPage';
 import { RoleFormPage } from '@/features/master/roles/RoleFormPage';
 import { CompanyListPage } from '@/features/master/companies/CompanyListPage';
@@ -141,16 +141,28 @@ export const router = createBrowserRouter([
             element: <BusinessOwnerFormPage />
           },
           {
+            path: 'applications',
+            element: <MasterApplicationListPage />
+          },
+          {
+            path: 'applications/new',
+            element: <MasterApplicationFormPage />
+          },
+          {
+            path: 'applications/:id',
+            element: <MasterApplicationFormPage />
+          },
+          {
             path: 'projects',
-            element: <MasterProjectListPage />
+            element: <MasterApplicationListPage />
           },
           {
             path: 'projects/new',
-            element: <MasterProjectFormPage />
+            element: <MasterApplicationFormPage />
           },
           {
             path: 'projects/:id',
-            element: <MasterProjectFormPage />
+            element: <MasterApplicationFormPage />
           },
           {
             path: 'roles',

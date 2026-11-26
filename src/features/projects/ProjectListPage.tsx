@@ -167,9 +167,16 @@ export function ProjectListPage() {
       header: 'Project Name',
       accessorKey: 'name',
       cell: ({ row }) => (
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-0.5">
           <span className="font-semibold text-on-background">{row.original.name}</span>
-          <span className="text-xs text-secondary font-mono">{row.original.projectCode}</span>
+          <div className="flex items-center gap-1.5 text-xs text-secondary">
+            {row.original.application?.name && (
+              <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium text-[11px]">
+                {row.original.application.name}
+              </span>
+            )}
+            <span className="font-mono">{row.original.projectCode}</span>
+          </div>
         </div>
       ),
     },

@@ -21,14 +21,14 @@ export const resourcesApi = {
     // 2. Fetch all project_members with project & role details
     const { data: rawProjectMembers, error: pmErr } = await supabase
       .from('project_members')
-      .select('id, member_id, role_id, assigned_mandays, actual_mandays, is_active, role:roles(id, code, name), project:projects(id, status, customer, start_date, end_date, total_mandays, project_master:master_projects(id, project_code, name, platform), project_activities(id, parent_id, mandays, assigned_to, progress_pct))');
+      .select('id, member_id, role_id, assigned_mandays, actual_mandays, is_active, role:roles(id, code, name), project:projects(id, name, project_code, status, customer, start_date, end_date, total_mandays, application:master_applications(id, application_code, name, platform), project_activities(id, parent_id, mandays, assigned_to, progress_pct))');
 
     if (pmErr) throw pmErr;
 
     // 3. Fetch all support_ticket_assignees with ticket & role details
     const { data: rawSupportAssignees, error: staErr } = await supabase
       .from('support_ticket_assignees')
-      .select('id, member_id, role_id, hours_spent, status, start_date, end_date, role:roles(id, code, name), ticket:support_tickets(id, ticket_code, issue_title, status, customer, start_date, end_date, master_project:master_projects(id, name))');
+      .select('id, member_id, role_id, hours_spent, status, start_date, end_date, role:roles(id, code, name), ticket:support_tickets(id, ticket_code, issue_title, status, customer, start_date, end_date, application:master_applications(id, name))');
 
     if (staErr) throw staErr;
 
@@ -39,7 +39,7 @@ export const resourcesApi = {
       if (!memberId) return;
 
       const proj = pm.project;
-      const projMaster = proj?.project_master;
+      const projApp = proj?.application || proj?.project_master;
       const projStatus = proj?.status || 'PLANNING';
       const normalizedProjStatus = String(projStatus).trim().toUpperCase().replace(/[\s_]+/g, '');
       const isProjectActive =
@@ -63,10 +63,10 @@ export const resourcesApi = {
       const detail: MemberProjectDetail = {
         id: pm.id,
         projectId: proj?.id || '',
-        projectCode: projMaster?.project_code || `PRJ-${proj?.id || ''}`,
-        projectName: projMaster?.name || 'Unnamed Project',
+        projectCode: proj?.project_code || projApp?.application_code || projApp?.project_code || `PRJ-${proj?.id || ''}`,
+        projectName: proj?.name || projApp?.name || 'Unnamed Project',
         customer: proj?.customer || '',
-        platform: projMaster?.platform || '',
+        platform: projApp?.platform || '',
         status: projStatus,
         startDate: proj?.start_date,
         endDate: proj?.end_date,
@@ -99,7 +99,7 @@ export const resourcesApi = {
         id: sta.id,
         ticketId: ticket?.id || '',
         ticketCode: ticket?.ticket_code || 'TICKET',
-        projectName: ticket?.master_project?.name || '',
+        projectName: ticket?.application?.name || ticket?.master_project?.name || '',
         issueTitle: ticket?.issue_title || 'Support Issue',
         customer: ticket?.customer || '',
         status: ticketStatus,

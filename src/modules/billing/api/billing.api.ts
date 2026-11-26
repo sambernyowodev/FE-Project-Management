@@ -45,7 +45,7 @@ export const billingApi = {
 
     const { data: details, error: err2 } = await supabase
       .from('billing_details')
-      .select('*, roles(*), projects(id, master_projects(name))')
+      .select('*, roles(*), projects(id, name, application:master_applications(name))')
       .eq('billing_id', id);
 
     if (err2) throw err2;
@@ -67,8 +67,9 @@ export const billingApi = {
         } : undefined,
         project: d.projects ? {
           id: d.projects.id,
-          project: d.projects.master_projects ? {
-            name: d.projects.master_projects.name
+          name: d.projects.name,
+          project: d.projects.application ? {
+            name: d.projects.application.name
           } : undefined
         } : undefined,
       }))
@@ -107,7 +108,7 @@ export const billingApi = {
       // Fetch projects
       const { data: projectsData, error: projErr } = await supabase
         .from('projects')
-        .select('*, master_projects(name)')
+        .select('*, application:master_applications(name)')
         .in('id', dto.projectIds || []);
 
       if (projErr) throw projErr;
@@ -185,7 +186,7 @@ export const billingApi = {
         const subtotal = group.mandays * rate;
         detailItems.push({
           projectId: group.projectId,
-          projectName: project?.master_projects?.name || 'Unknown Project',
+          projectName: project?.name || project?.application?.name || 'Unknown Project',
           roleId: group.roleId,
           roleName: roleRate?.roles?.name || 'Unknown Role',
           memberNames: group.memberNames.join(', '),
@@ -200,7 +201,7 @@ export const billingApi = {
     if (hasSupportTicketIds) {
       const { data: assignees, error: assigneesErr } = await supabase
         .from('support_ticket_assignees')
-        .select('*, members(*), roles(*), support_tickets(*, master_projects(name))')
+        .select('*, members(*), roles(*), support_tickets(*, application:master_applications(name))')
         .in('support_ticket_id', dto.supportTicketIds || []);
 
       if (assigneesErr) throw assigneesErr;
@@ -214,14 +215,14 @@ export const billingApi = {
         const subtotal = mandays * rate;
 
         let projId = null;
-        if (assignee.support_tickets?.master_project_id) {
-          const mId = assignee.support_tickets.master_project_id;
-          let projectEntity = projects.find((p) => p.project_id === mId);
+        const targetAppId = assignee.support_tickets?.application_id || assignee.support_tickets?.master_project_id;
+        if (targetAppId) {
+          let projectEntity = projects.find((p) => p.application_id === targetAppId || p.project_id === targetAppId);
           if (!projectEntity) {
             const { data: pEntity } = await supabase
               .from('projects')
-              .select('*, master_projects(name)')
-              .eq('project_id', mId)
+              .select('*, application:master_applications(name)')
+              .or(`application_id.eq.${targetAppId},project_id.eq.${targetAppId}`)
               .maybeSingle();
 
             if (pEntity) {
@@ -234,9 +235,10 @@ export const billingApi = {
           }
         }
 
+        const appName = assignee.support_tickets?.application?.name || assignee.support_tickets?.master_projects?.name || 'Unknown Project';
         detailItems.push({
           projectId: projId,
-          projectName: `[SUP] ${assignee.support_tickets?.master_projects?.name || 'Unknown Project'} - ${assignee.support_tickets?.ticket_code} (${assignee.support_tickets?.issue_title})`,
+          projectName: `[SUP] ${appName} - ${assignee.support_tickets?.ticket_code} (${assignee.support_tickets?.issue_title})`,
           roleId: assignee.role_id,
           roleName: assignee.roles?.name || 'Unknown Role',
           memberNames: assignee.members?.full_name || 'Unknown Member',

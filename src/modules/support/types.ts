@@ -3,6 +3,13 @@ import type { Schema, Entity } from '@/shared/lib/api-helpers';
 export type SupportTicket = Entity<'SupportTicketResponseDto'> & {
   projectName?: string;
   projectId?: string;
+  applicationId?: string;
+  masterProjectId?: string;
+  application?: {
+    id: string;
+    name: string;
+    applicationCode?: string;
+  } | null;
   masterProject?: {
     id: string;
     name: string;
@@ -39,6 +46,8 @@ export type CreateSupportTicketAssignee = Schema<'CreateSupportTicketAssigneeDto
 export type UpdateSupportTicketAssignee = Schema<'UpdateSupportTicketAssigneeDto'>;
 
 export type CreateSupportTicket = Schema<'CreateSupportTicketDto'> & {
+  masterProjectId?: string | null;
+  applicationId?: string | null;
   poId?: string | null;
 };
 export type UpdateSupportTicket = Partial<CreateSupportTicket> & {

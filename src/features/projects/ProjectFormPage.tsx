@@ -46,6 +46,7 @@ export function ProjectFormPage() {
   const purchaseOrders = poRes?.data || [];
 
   const [selectedMasterId, setSelectedMasterId] = useState<string>('');
+  const [newAppName, setNewAppName] = useState('');
   const [isPicDropdownOpen, setIsPicDropdownOpen] = useState(false);
   const picContainerRef = useRef<HTMLDivElement>(null);
   const [isMasterDropdownOpen, setIsMasterDropdownOpen] = useState(false);
@@ -128,7 +129,7 @@ export function ProjectFormPage() {
         poId: project.poId || '',
         isBilled: Boolean(project.isBilled)
       });
-      setSelectedMasterId(project.projectId ? String(project.projectId) : '');
+      setSelectedMasterId(project.applicationId ? String(project.applicationId) : (project.projectId ? String(project.projectId) : ''));
     }
   }, [project, isEditing]);
 
@@ -183,42 +184,38 @@ export function ProjectFormPage() {
     setSelectedMasterId(value);
 
     if (value === 'new') {
-      setFormData(prev => ({
-        ...prev,
-        name: '',
-        description: '',
-        platform: '',
-      }));
+      setNewAppName('');
     } else if (value) {
       const selectedMaster = masterProjects.find(mp => String(mp.id) === value);
       if (selectedMaster) {
         setFormData(prev => ({
           ...prev,
-          name: selectedMaster.name,
-          description: selectedMaster.description || '',
-          platform: selectedMaster.platform || '',
+          platform: selectedMaster.platform || prev.platform,
         }));
       }
-    } else {
-      setFormData(prev => ({
-        ...prev,
-        name: '',
-        description: '',
-        platform: '',
-      }));
     }
   };
 
   const filteredMasterProjects = masterProjects.filter(mp =>
     mp.name.toLowerCase().includes(masterSearchQuery.toLowerCase()) ||
-    (mp.projectCode && mp.projectCode.toLowerCase().includes(masterSearchQuery.toLowerCase()))
+    ((mp.applicationCode || mp.projectCode || '').toLowerCase().includes(masterSearchQuery.toLowerCase()))
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!selectedMasterId) {
-      alert('Silakan pilih Master Project terlebih dahulu');
+      alert('Silakan pilih Master Aplikasi terlebih dahulu');
+      return;
+    }
+
+    if (selectedMasterId === 'new' && !newAppName.trim()) {
+      alert('Silakan masukkan Nama Aplikasi Baru terlebih dahulu');
+      return;
+    }
+
+    if (!formData.name.trim()) {
+      alert('Silakan masukkan Nama Project');
       return;
     }
 
@@ -232,10 +229,10 @@ export function ProjectFormPage() {
     try {
       let targetProjectId = selectedMasterId;
 
-      // 1. If it's a new master project, create it first
+      // 1. If it's a new master application, create it first
       if (selectedMasterId === 'new') {
         const newMaster = await createMasterMutation.mutateAsync({
-          name: formData.name,
+          name: newAppName.trim(),
           description: formData.description || undefined,
           platform: formData.platform || undefined,
         });
@@ -243,7 +240,9 @@ export function ProjectFormPage() {
       }
 
       const dataToSend: any = {
+        applicationId: targetProjectId,
         projectId: targetProjectId,
+        name: formData.name.trim(),
         companyId: formData.companyId || undefined,
         departmentId: formData.departmentId || undefined,
         businessOwnerId: formData.businessOwnerId || undefined,
@@ -365,97 +364,103 @@ export function ProjectFormPage() {
               </h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {isEditing ? (
-                  <div className="flex flex-col gap-2">
-                    <label className="text-sm font-semibold text-on-background">Master Project</label>
-                    <input
-                      type="text"
-                      disabled
-                      value={project ? `${project.name} (${project.projectCode})` : ''}
-                      className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm bg-surface-container-low disabled:opacity-80 font-semibold"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2" ref={masterContainerRef}>
-                    <label className="text-sm font-semibold text-on-background">Master Project *</label>
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setIsMasterDropdownOpen(!isMasterDropdownOpen)}
-                        className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background font-semibold text-left flex justify-between items-center cursor-pointer"
-                      >
-                        <span className={selectedMasterId ? 'text-on-background' : 'text-secondary'}>
-                          {selectedMasterId === 'new'
-                            ? ' + Tambah Project Baru '
-                            : masterProjects.find(mp => String(mp.id) === selectedMasterId)
-                              ? `${masterProjects.find(mp => String(mp.id) === selectedMasterId)?.name} (${masterProjects.find(mp => String(mp.id) === selectedMasterId)?.projectCode})`
-                              : '-- Pilih Master Project --'}
-                        </span>
-                        <span className="text-secondary text-xs">▼</span>
-                      </button>
+                <div className="flex flex-col gap-2" ref={masterContainerRef}>
+                  <label className="text-sm font-semibold text-on-background">Master Aplikasi *</label>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsMasterDropdownOpen(!isMasterDropdownOpen)}
+                      className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background font-semibold text-left flex justify-between items-center cursor-pointer"
+                    >
+                      <span className={selectedMasterId ? 'text-on-background' : 'text-secondary'}>
+                        {selectedMasterId === 'new'
+                          ? ' + Tambah Aplikasi Baru '
+                          : masterProjects.find(mp => String(mp.id) === selectedMasterId)
+                            ? `${masterProjects.find(mp => String(mp.id) === selectedMasterId)?.name} (${masterProjects.find(mp => String(mp.id) === selectedMasterId)?.applicationCode || masterProjects.find(mp => String(mp.id) === selectedMasterId)?.projectCode || '-'})`
+                            : isEditing && project
+                              ? (project.application?.name || project.project?.name || '-- Pilih Master Aplikasi --')
+                              : '-- Pilih Master Aplikasi --'}
+                      </span>
+                      <span className="text-secondary text-xs">▼</span>
+                    </button>
 
-                      {isMasterDropdownOpen && (
-                        <div className="absolute z-50 left-0 right-0 mt-1 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg flex flex-col p-2 gap-2 max-h-80">
-                          <input
-                            type="text"
-                            placeholder="Cari Master Project..."
-                            value={masterSearchQuery}
-                            onChange={e => setMasterSearchQuery(e.target.value)}
-                            className="w-full px-3 py-1.5 border border-outline-variant rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-primary bg-background"
-                            autoFocus
-                          />
-                          <div className="overflow-y-auto flex flex-col max-h-48 gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                handleMasterSelection('new');
-                                setIsMasterDropdownOpen(false);
-                                setMasterSearchQuery('');
-                              }}
-                              className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low text-primary font-bold rounded transition-colors cursor-pointer ${selectedMasterId === 'new' ? 'bg-surface-container-high' : ''}`}
-                            >
-                              + Tambah Project Baru
-                            </button>
+                    {isMasterDropdownOpen && (
+                      <div className="absolute z-50 left-0 right-0 mt-1 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg flex flex-col p-2 gap-2 max-h-80">
+                        <input
+                          type="text"
+                          placeholder="Cari Master Aplikasi..."
+                          value={masterSearchQuery}
+                          onChange={e => setMasterSearchQuery(e.target.value)}
+                          className="w-full px-3 py-1.5 border border-outline-variant rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-primary bg-background"
+                          autoFocus
+                        />
+                        <div className="overflow-y-auto flex flex-col max-h-48 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleMasterSelection('new');
+                              setIsMasterDropdownOpen(false);
+                              setMasterSearchQuery('');
+                            }}
+                            className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low text-primary font-bold rounded transition-colors cursor-pointer ${selectedMasterId === 'new' ? 'bg-surface-container-high' : ''}`}
+                          >
+                            + Tambah Aplikasi Baru
+                          </button>
 
-                            {filteredMasterProjects.length > 0 ? (
-                              filteredMasterProjects.map(mp => (
-                                <button
-                                  key={mp.id}
-                                  type="button"
-                                  onClick={() => {
-                                    handleMasterSelection(String(mp.id));
-                                    setIsMasterDropdownOpen(false);
-                                    setMasterSearchQuery('');
-                                  }}
-                                  className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low rounded transition-colors cursor-pointer ${selectedMasterId === String(mp.id) ? 'bg-surface-container-high font-bold' : ''}`}
-                                >
-                                  {mp.name} ({mp.projectCode})
-                                </button>
-                              ))
-                            ) : (
-                              <div className="px-3 py-2 text-xs text-secondary text-center">
-                                Tidak ditemukan master project
-                              </div>
-                            )}
-                          </div>
+                          {filteredMasterProjects.length > 0 ? (
+                            filteredMasterProjects.map(mp => (
+                              <button
+                                key={mp.id}
+                                type="button"
+                                onClick={() => {
+                                  handleMasterSelection(String(mp.id));
+                                  setIsMasterDropdownOpen(false);
+                                  setMasterSearchQuery('');
+                                }}
+                                className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low rounded transition-colors cursor-pointer ${selectedMasterId === String(mp.id) ? 'bg-surface-container-high font-bold' : ''}`}
+                              >
+                                {mp.name} ({mp.applicationCode || mp.projectCode || '-'})
+                              </button>
+                            ))
+                          ) : (
+                            <div className="px-3 py-2 text-xs text-secondary text-center">
+                              Tidak ditemukan master aplikasi
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {selectedMasterId === 'new' && (
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor="newAppName" className="text-sm font-semibold text-primary">
+                      Nama Master Aplikasi Baru *
+                    </label>
+                    <input
+                      id="newAppName"
+                      type="text"
+                      required
+                      value={newAppName}
+                      onChange={e => setNewAppName(e.target.value)}
+                      className="w-full px-4 py-2.5 border border-primary/50 ring-2 ring-primary/10 rounded-lg text-sm bg-background font-semibold"
+                      placeholder="e.g. Polaris, HCM Web, Digipos"
+                    />
                   </div>
                 )}
 
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="name" className="text-sm font-semibold text-on-background">Project Name *</label>
+                  <label htmlFor="name" className="text-sm font-semibold text-on-background">Nama Project *</label>
                   <input
                     id="name"
                     name="name"
                     type="text"
                     required
-                    disabled={selectedMasterId !== 'new' && selectedMasterId !== ''}
                     value={formData.name}
                     onChange={handleChange}
-                    className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background disabled:bg-surface-container-low disabled:opacity-80"
-                    placeholder="e.g. HCM Implementation"
+                    className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background"
+                    placeholder="e.g. Polaris Sprint 6, Revamp Modul Cuti..."
                   />
                 </div>
 

@@ -247,8 +247,9 @@ export type Database = {
         }
         Relationships: []
       }
-      master_projects: {
+      master_applications: {
         Row: {
+          application_code?: string | null
           created_at: string
           created_by: string | null
           deleted_at: string | null
@@ -257,11 +258,11 @@ export type Database = {
           is_active: boolean
           name: string
           platform: string | null
-          project_code: string
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          application_code?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -270,11 +271,11 @@ export type Database = {
           is_active?: boolean
           name: string
           platform?: string | null
-          project_code: string
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          application_code?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -283,7 +284,6 @@ export type Database = {
           is_active?: boolean
           name?: string
           platform?: string | null
-          project_code?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -695,13 +695,14 @@ export type Database = {
           id: string
           is_active: boolean
           is_billed: boolean
+          name: string
           parent_project_id: string | null
           pic_client: string | null
           pic_internal: string | null
-          project_id: string
+          application_id: string
+          project_code: string | null
           remarks: string | null
           repository_link: string | null
-          so_number: string | null
           start_date: string | null
           status: Database["public"]["Enums"]["project_status"]
           timeline_link: string | null
@@ -711,6 +712,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          application_id: string
           created_at?: string
           created_by?: string | null
           customer?: string | null
@@ -719,13 +721,13 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_billed?: boolean
+          name: string
           parent_project_id?: string | null
           pic_client?: string | null
           pic_internal?: string | null
-          project_id: string
+          project_code?: string | null
           remarks?: string | null
           repository_link?: string | null
-          so_number?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           timeline_link?: string | null
@@ -735,6 +737,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          application_id?: string
           created_at?: string
           created_by?: string | null
           customer?: string | null
@@ -743,13 +746,13 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_billed?: boolean
+          name?: string
           parent_project_id?: string | null
           pic_client?: string | null
           pic_internal?: string | null
-          project_id?: string
+          project_code?: string | null
           remarks?: string | null
           repository_link?: string | null
-          so_number?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           timeline_link?: string | null
@@ -767,10 +770,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "projects_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "projects_application_id_fkey"
+            columns: ["application_id"]
             isOneToOne: false
-            referencedRelation: "master_projects"
+            referencedRelation: "master_applications"
             referencedColumns: ["id"]
           },
         ]
@@ -1008,7 +1011,7 @@ export type Database = {
           issue_description: string | null
           issue_title: string
           mandays_spent: number
-          master_project_id: string | null
+          application_id: string | null
           notes: string | null
           pic_client: string | null
           start_date: string | null
@@ -1031,7 +1034,7 @@ export type Database = {
           issue_description?: string | null
           issue_title: string
           mandays_spent?: number
-          master_project_id?: string | null
+          application_id?: string | null
           notes?: string | null
           pic_client?: string | null
           start_date?: string | null
@@ -1054,7 +1057,7 @@ export type Database = {
           issue_description?: string | null
           issue_title?: string
           mandays_spent?: number
-          master_project_id?: string | null
+          application_id?: string | null
           notes?: string | null
           pic_client?: string | null
           start_date?: string | null
@@ -1066,10 +1069,10 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "support_tickets_master_project_id_fkey"
-            columns: ["master_project_id"]
+            foreignKeyName: "support_tickets_application_id_fkey"
+            columns: ["application_id"]
             isOneToOne: false
-            referencedRelation: "master_projects"
+            referencedRelation: "master_applications"
             referencedColumns: ["id"]
           },
         ]
@@ -1358,8 +1361,12 @@ export interface components {
     CreateRoleRateDto: CamelCaseKeys<Database['public']['Tables']['role_rates']['Insert']>;
     UpdateRoleRateDto: CamelCaseKeys<Database['public']['Tables']['role_rates']['Update']>;
 
-    MasterProjectResponseDto: CamelCaseKeys<Database['public']['Tables']['master_projects']['Row']>;
-    CreateMasterProjectDto: Omit<CamelCaseKeys<Database['public']['Tables']['master_projects']['Insert']>, 'projectCode'> & { projectCode?: string };
+    MasterApplicationResponseDto: CamelCaseKeys<Database['public']['Tables']['master_applications']['Row']>;
+    CreateMasterApplicationDto: Omit<CamelCaseKeys<Database['public']['Tables']['master_applications']['Insert']>, 'applicationCode'> & { applicationCode?: string };
+    UpdateMasterApplicationDto: CamelCaseKeys<Database['public']['Tables']['master_applications']['Update']>;
+
+    MasterProjectResponseDto: CamelCaseKeys<Database['public']['Tables']['master_applications']['Row']>;
+    CreateMasterProjectDto: Omit<CamelCaseKeys<Database['public']['Tables']['master_applications']['Insert']>, 'applicationCode'> & { applicationCode?: string; projectCode?: string };
 
     ProjectResponseDto: CamelCaseKeys<Database['public']['Tables']['projects']['Row']>;
     CreateProjectDto: CamelCaseKeys<Database['public']['Tables']['projects']['Insert']>;

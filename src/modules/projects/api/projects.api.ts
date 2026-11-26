@@ -16,10 +16,16 @@ const mapProject = (p: any): Project => {
     0
   );
 
+  const appEntity = p.application || p.project;
+  const appId = p.application_id || p.project_id || '';
+
   return {
     ...p,
     id: p.id,
-    projectId: p.project_id,
+    applicationId: appId,
+    projectId: appId,
+    application: appEntity ? { id: appEntity.id, name: appEntity.name, code: appEntity.application_code || appEntity.project_code, platform: appEntity.platform } : null,
+    project: appEntity ? { id: appEntity.id, name: appEntity.name, code: appEntity.application_code || appEntity.project_code, platform: appEntity.platform } : null,
     picClient: p.pic_client,
     customer: p.customer,
     picInternal: p.pic_internal,
@@ -42,12 +48,11 @@ const mapProject = (p: any): Project => {
     remarks: p.remarks,
     timelineRemark: p.timeline_remark,
     isActive: p.is_active,
-    name: p.project?.name || '',
-    description: p.project?.description || '',
-    platform: p.project?.platform || '',
-    projectCode: p.project?.project_code || `PRJ-${p.id}`,
+    name: p.name || appEntity?.name || '',
+    description: p.remarks || appEntity?.description || '',
+    platform: appEntity?.platform || '',
+    projectCode: p.project_code || appEntity?.application_code || appEntity?.project_code || `PRJ-${p.id.slice(0, 8)}`,
     isBilled: Boolean(p.is_billed),
-    soNumber: p.so_number || undefined,
     poId: poProject?.po_id || undefined,
     poNumber: poProject?.purchase_orders ? (Array.isArray(poProject.purchase_orders) ? poProject.purchase_orders[0]?.po_number : poProject.purchase_orders.po_number) : undefined,
     createdBy: p.created_by,
@@ -59,26 +64,22 @@ const mapProject = (p: any): Project => {
 
 export const projectsApi = {
   getProjects: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: Project[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
-    let selectQuery = '*, project:master_projects!inner(*), company:companies(*), department:departments(*), business_owner:business_owners(*), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
+    let selectQuery = '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
     if (params?.filter) {
       try {
         const filters = JSON.parse(params.filter);
         if (filters.poId) {
-          selectQuery = '*, project:master_projects!inner(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects!inner(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
-        } else {
-          selectQuery = '*, project:master_projects!inner(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
+          selectQuery = '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects!inner(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
         }
       } catch (e) {
-        selectQuery = '*, project:master_projects!inner(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
+        // fallback to default query
       }
-    } else {
-      selectQuery = '*, project:master_projects!inner(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
     }
 
     let query = supabase.from('projects').select(selectQuery, { count: 'exact' });
 
     if (params?.search) {
-      query = query.ilike('project.name', `%${params.search}%`);
+      query = query.or(`name.ilike.%${params.search}%,application.name.ilike.%${params.search}%,project_code.ilike.%${params.search}%`);
     }
 
     if (params?.filter) {
@@ -94,14 +95,16 @@ export const projectsApi = {
               query = query.eq('department_id', val);
             } else if (key === 'businessOwnerId') {
               query = query.eq('business_owner_id', val);
+            } else if (key === 'applicationId' || key === 'projectId') {
+              query = query.eq('application_id', val);
             } else if (key === 'picClient') {
               query = query.ilike('pic_client', `%${val}%`);
             } else if (key === 'picInternal') {
               query = query.ilike('pic_internal', `%${val}%`);
             } else if (key === 'projectCode') {
-              query = query.ilike('project.project_code', `%${val}%`);
+              query = query.ilike('project_code', `%${val}%`);
             } else if (key === 'name') {
-              query = query.ilike('project.name', `%${val}%`);
+              query = query.ilike('name', `%${val}%`);
             } else if (key === 'startDate' || key === 'planSchedule') {
               if (typeof val === 'object' && val !== null) {
                 const range = val as { from?: string; to?: string };
@@ -130,7 +133,7 @@ export const projectsApi = {
       const isDesc = params.sort.startsWith('-');
       const column = isDesc ? params.sort.substring(1) : params.sort;
       let dbColumn = column;
-      if (column === 'projectCode') dbColumn = 'project(project_code)';
+      if (column === 'projectCode') dbColumn = 'project_code';
       else if (column === 'totalMandays') dbColumn = 'total_mandays';
       else if (column === 'startDate') dbColumn = 'start_date';
       else if (column === 'endDate') dbColumn = 'end_date';
@@ -166,16 +169,19 @@ export const projectsApi = {
   getProjectById: async (id: string): Promise<Project> => {
     const { data, error } = await supabase
       .from('projects')
-      .select('*, project:master_projects(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
+      .select('*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
       .eq('id', id)
       .single();
     if (error) throw error;
     return mapProject(data);
   },
 
-  createProject: async (data: CreateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string }): Promise<Project> => {
+  createProject: async (data: CreateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string; applicationId?: string; projectId?: string; projectCode?: string }): Promise<Project> => {
+    const appId = data.applicationId || data.projectId;
     const payload = await withAuditCreated({
-      project_id: data.projectId,
+      name: data.name,
+      project_code: data.projectCode || null,
+      application_id: appId,
       pic_client: data.picClient,
       customer: data.customer,
       pic_internal: data.picInternal,
@@ -192,13 +198,12 @@ export const projectsApi = {
       timeline_link: data.timelineLink,
       timeline_remark: data.timelineRemark,
       is_billed: data.isBilled !== undefined ? data.isBilled : false,
-      so_number: data.soNumber || null,
     });
 
     const { data: proj, error } = await supabase
       .from('projects')
       .insert(payload)
-      .select('*, project:master_projects(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
+      .select('*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
       .single();
     if (error) throw error;
 
@@ -218,9 +223,12 @@ export const projectsApi = {
     return mapProject(proj);
   },
 
-  updateProject: async (id: string, data: UpdateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string }): Promise<Project> => {
+  updateProject: async (id: string, data: UpdateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string; applicationId?: string; projectId?: string; projectCode?: string }): Promise<Project> => {
+    const appId = data.applicationId !== undefined ? data.applicationId : data.projectId;
     const payload = await withAuditUpdated({
-      project_id: data.projectId,
+      name: data.name !== undefined ? data.name : undefined,
+      project_code: data.projectCode !== undefined ? data.projectCode : undefined,
+      application_id: appId !== undefined ? (appId || null) : undefined,
       pic_client: data.picClient,
       customer: data.customer,
       pic_internal: data.picInternal,
@@ -237,14 +245,13 @@ export const projectsApi = {
       timeline_link: data.timelineLink,
       timeline_remark: data.timelineRemark,
       is_billed: data.isBilled !== undefined ? data.isBilled : undefined,
-      so_number: data.soNumber !== undefined ? (data.soNumber || null) : undefined,
     });
 
     const { data: proj, error } = await supabase
       .from('projects')
       .update(payload)
       .eq('id', id)
-      .select('*, project:master_projects(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
+      .select('*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
       .single();
     if (error) throw error;
 
@@ -366,7 +373,7 @@ export const projectsApi = {
         return fallback?.id;
       }
       const normalized = roleName.trim().toLowerCase();
-      const matched = rolesList.find(r => 
+      const matched = rolesList.find(r =>
         r.code.toLowerCase() === normalized ||
         r.name.toLowerCase() === normalized ||
         r.name.toLowerCase().includes(normalized) ||
@@ -409,13 +416,13 @@ export const projectsApi = {
           if (!userId) {
             const empId = `EMP-${name.toUpperCase().replace(/[^A-Z0-9]/g, '')}`.slice(0, 50);
             const email = `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}@mii.co.id`;
-            
+
             const memberPayload = await withAuditCreated({
-                full_name: name,
-                email: email,
-                employee_id: empId,
-                is_active: true
-              });
+              full_name: name,
+              email: email,
+              employee_id: empId,
+              is_active: true
+            });
             const { data: newMember, error: createErr } = await supabase
               .from('members')
               .insert(memberPayload)

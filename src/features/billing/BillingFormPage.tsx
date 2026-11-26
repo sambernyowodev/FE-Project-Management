@@ -469,7 +469,7 @@ export function BillingFormPage() {
                               </div>
                               <h4 className="font-bold text-on-background text-sm truncate" title={ticket.issueTitle}>{ticket.issueTitle}</h4>
                               <div className="flex items-center gap-1.5 text-xxs text-secondary flex-wrap">
-                                <span>Project: <strong className="text-on-background">{ticket.masterProject?.name || 'Unknown'}</strong></span>
+                                <span>Aplikasi: <strong className="text-on-background">{ticket.application?.name || ticket.masterProject?.name || 'Unknown'}</strong></span>
                                 <span>•</span>
                                 <span>Spent: <strong className="text-primary">{ticketMandays.toFixed(2)} md</strong> ({ticket.hoursSpent} hrs)</span>
                               </div>
