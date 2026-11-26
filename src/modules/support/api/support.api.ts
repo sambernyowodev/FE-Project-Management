@@ -163,8 +163,8 @@ export const supportApi = {
   getTickets: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: SupportTicket[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
     const canUsePo = await checkPoIdSupportColumn();
     const selectQuery = canUsePo
-      ? '*, application:master_applications!inner(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
-      : '*, application:master_applications!inner(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
+      ? '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
+      : '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
 
     let query = supabase.from('support_tickets').select(selectQuery, { count: 'exact' });
 
@@ -265,10 +265,7 @@ export const supportApi = {
       if (existingMaster) {
         masterProjectId = existingMaster.id;
       } else {
-        const appCode = await generateUniqueMasterProjectCode();
-
         const masterPayload = await withAuditCreated({
-          application_code: appCode,
           name: data.masterProjectName,
           description: `Created automatically during support ticket creation for ${data.masterProjectName}`,
           platform: 'OS',

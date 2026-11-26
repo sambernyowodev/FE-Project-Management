@@ -129,7 +129,7 @@ export function ProjectFormPage() {
         poId: project.poId || '',
         isBilled: Boolean(project.isBilled)
       });
-      setSelectedMasterId(project.applicationId ? String(project.applicationId) : (project.projectId ? String(project.projectId) : ''));
+      setSelectedMasterId(project.applicationId ? String(project.applicationId) : (project.projectId ? String(project.projectId) : 'none'));
     }
   }, [project, isEditing]);
 
@@ -204,11 +204,6 @@ export function ProjectFormPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!selectedMasterId) {
-      alert('Silakan pilih Master Aplikasi terlebih dahulu');
-      return;
-    }
-
     if (selectedMasterId === 'new' && !newAppName.trim()) {
       alert('Silakan masukkan Nama Aplikasi Baru terlebih dahulu');
       return;
@@ -227,7 +222,7 @@ export function ProjectFormPage() {
     }
 
     try {
-      let targetProjectId = selectedMasterId;
+      let targetProjectId: string | null = null;
 
       // 1. If it's a new master application, create it first
       if (selectedMasterId === 'new') {
@@ -237,12 +232,15 @@ export function ProjectFormPage() {
           platform: formData.platform || undefined,
         });
         targetProjectId = newMaster.id;
+      } else if (selectedMasterId && selectedMasterId !== 'none') {
+        targetProjectId = selectedMasterId;
       }
 
       const dataToSend: any = {
         applicationId: targetProjectId,
         projectId: targetProjectId,
         name: formData.name.trim(),
+        description: formData.description,
         companyId: formData.companyId || undefined,
         departmentId: formData.departmentId || undefined,
         businessOwnerId: formData.businessOwnerId || undefined,
@@ -365,21 +363,23 @@ export function ProjectFormPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex flex-col gap-2" ref={masterContainerRef}>
-                  <label className="text-sm font-semibold text-on-background">Master Aplikasi *</label>
+                  <label className="text-sm font-semibold text-on-background">Master Aplikasi</label>
                   <div className="relative">
                     <button
                       type="button"
                       onClick={() => setIsMasterDropdownOpen(!isMasterDropdownOpen)}
                       className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background font-semibold text-left flex justify-between items-center cursor-pointer"
                     >
-                      <span className={selectedMasterId ? 'text-on-background' : 'text-secondary'}>
+                      <span className={selectedMasterId && selectedMasterId !== 'none' ? 'text-on-background' : 'text-secondary'}>
                         {selectedMasterId === 'new'
                           ? ' + Tambah Aplikasi Baru '
-                          : masterProjects.find(mp => String(mp.id) === selectedMasterId)
-                            ? `${masterProjects.find(mp => String(mp.id) === selectedMasterId)?.name} (${masterProjects.find(mp => String(mp.id) === selectedMasterId)?.applicationCode || masterProjects.find(mp => String(mp.id) === selectedMasterId)?.projectCode || '-'})`
-                            : isEditing && project
-                              ? (project.application?.name || project.project?.name || '-- Pilih Master Aplikasi --')
-                              : '-- Pilih Master Aplikasi --'}
+                          : selectedMasterId === 'none'
+                            ? '-- Tanpa Master Aplikasi --'
+                            : masterProjects.find(mp => String(mp.id) === selectedMasterId)
+                              ? masterProjects.find(mp => String(mp.id) === selectedMasterId)?.name
+                              : isEditing && project
+                                ? (project.application?.name || '-- Tanpa Master Aplikasi --')
+                                : '-- Pilih Master Aplikasi (Opsional) --'}
                       </span>
                       <span className="text-secondary text-xs">▼</span>
                     </button>
@@ -395,6 +395,18 @@ export function ProjectFormPage() {
                           autoFocus
                         />
                         <div className="overflow-y-auto flex flex-col max-h-48 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleMasterSelection('none');
+                              setIsMasterDropdownOpen(false);
+                              setMasterSearchQuery('');
+                            }}
+                            className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low text-secondary font-medium rounded transition-colors cursor-pointer ${selectedMasterId === 'none' ? 'bg-surface-container-high font-bold' : ''}`}
+                          >
+                            -- Tanpa Master Aplikasi --
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => {
@@ -419,7 +431,7 @@ export function ProjectFormPage() {
                                 }}
                                 className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low rounded transition-colors cursor-pointer ${selectedMasterId === String(mp.id) ? 'bg-surface-container-high font-bold' : ''}`}
                               >
-                                {mp.name} ({mp.applicationCode || mp.projectCode || '-'})
+                                {mp.name}
                               </button>
                             ))
                           ) : (
@@ -612,7 +624,7 @@ export function ProjectFormPage() {
                     id="platform"
                     name="platform"
                     type="text"
-                    disabled={selectedMasterId !== 'new' && selectedMasterId !== ''}
+                    disabled={selectedMasterId !== 'new' && selectedMasterId !== '' && selectedMasterId !== 'none'}
                     value={formData.platform}
                     onChange={handleChange}
                     className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background disabled:bg-surface-container-low disabled:opacity-80"
@@ -667,10 +679,9 @@ export function ProjectFormPage() {
                   id="description"
                   name="description"
                   rows={4}
-                  disabled={selectedMasterId !== 'new' && selectedMasterId !== ''}
                   value={formData.description}
                   onChange={handleChange}
-                  className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background resize-y disabled:bg-surface-container-low disabled:opacity-80"
+                  className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background resize-y"
                   placeholder="Detailed description of the project scope and goals..."
                 />
               </div>

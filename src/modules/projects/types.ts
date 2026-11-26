@@ -5,9 +5,9 @@ export type Project = Entity<'ProjectResponseDto'> & {
   description?: string;
   platform?: string;
   projectCode: string;
-  applicationId: string;
+  applicationId?: string | null;
   application?: { id: string; name: string; code?: string; platform?: string | null } | null;
-  projectId?: string;
+  projectId?: string | null;
   project?: { id: string; name: string; code?: string; platform?: string | null } | null;
   poId?: string;
   poNumber?: string;

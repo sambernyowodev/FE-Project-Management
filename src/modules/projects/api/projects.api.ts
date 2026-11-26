@@ -5,6 +5,9 @@ import type { CreateProject, UpdateProject } from '../types';
 import { calculateProjectProgress, calculateProjectSchedule } from '@/shared/lib/project-calculations';
 import { withAuditCreated, withAuditUpdated } from '@/shared/utils/audit';
 
+const PROJECT_SELECT_QUERY = '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
+const PROJECT_SELECT_QUERY_INNER_PO = '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects!inner(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
+
 const mapProject = (p: any): Project => {
   const poProject = p.po_projects && p.po_projects.length > 0 ? p.po_projects[0] : null;
   const activities = p.project_activities || [];
@@ -16,16 +19,16 @@ const mapProject = (p: any): Project => {
     0
   );
 
-  const appEntity = p.application || p.project;
-  const appId = p.application_id || p.project_id || '';
+  const appEntity = p.application || p.project || null;
+  const appId = p.application_id || p.project_id || null;
 
   return {
     ...p,
     id: p.id,
     applicationId: appId,
     projectId: appId,
-    application: appEntity ? { id: appEntity.id, name: appEntity.name, code: appEntity.application_code || appEntity.project_code, platform: appEntity.platform } : null,
-    project: appEntity ? { id: appEntity.id, name: appEntity.name, code: appEntity.application_code || appEntity.project_code, platform: appEntity.platform } : null,
+    application: appEntity ? { id: appEntity.id, name: appEntity.name, code: appEntity.application_code || appEntity.project_code || '', platform: appEntity.platform } : null,
+    project: appEntity ? { id: appEntity.id, name: appEntity.name, code: appEntity.application_code || appEntity.project_code || '', platform: appEntity.platform } : null,
     picClient: p.pic_client,
     customer: p.customer,
     picInternal: p.pic_internal,
@@ -48,8 +51,8 @@ const mapProject = (p: any): Project => {
     remarks: p.remarks,
     timelineRemark: p.timeline_remark,
     isActive: p.is_active,
-    name: p.name || appEntity?.name || '',
-    description: p.remarks || appEntity?.description || '',
+    name: p.name || appEntity?.name || 'Untitled Project',
+    description: p.description ?? p.remarks ?? appEntity?.description ?? '',
     platform: appEntity?.platform || '',
     projectCode: p.project_code || appEntity?.application_code || appEntity?.project_code || `PRJ-${p.id.slice(0, 8)}`,
     isBilled: Boolean(p.is_billed),
@@ -64,12 +67,12 @@ const mapProject = (p: any): Project => {
 
 export const projectsApi = {
   getProjects: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: Project[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
-    let selectQuery = '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
+    let selectQuery = PROJECT_SELECT_QUERY;
     if (params?.filter) {
       try {
         const filters = JSON.parse(params.filter);
         if (filters.poId) {
-          selectQuery = '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects!inner(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)';
+          selectQuery = PROJECT_SELECT_QUERY_INNER_PO;
         }
       } catch (e) {
         // fallback to default query
@@ -79,7 +82,10 @@ export const projectsApi = {
     let query = supabase.from('projects').select(selectQuery, { count: 'exact' });
 
     if (params?.search) {
-      query = query.or(`name.ilike.%${params.search}%,application.name.ilike.%${params.search}%,project_code.ilike.%${params.search}%`);
+      const term = params.search.trim();
+      if (term) {
+        query = query.or(`name.ilike.%${term}%,project_code.ilike.%${term}%,customer.ilike.%${term}%,remarks.ilike.%${term}%`);
+      }
     }
 
     if (params?.filter) {
@@ -96,7 +102,11 @@ export const projectsApi = {
             } else if (key === 'businessOwnerId') {
               query = query.eq('business_owner_id', val);
             } else if (key === 'applicationId' || key === 'projectId') {
-              query = query.eq('application_id', val);
+              if (val === 'null' || val === null) {
+                query = query.is('application_id', null);
+              } else {
+                query = query.eq('application_id', val);
+              }
             } else if (key === 'picClient') {
               query = query.ilike('pic_client', `%${val}%`);
             } else if (key === 'picInternal') {
@@ -169,19 +179,20 @@ export const projectsApi = {
   getProjectById: async (id: string): Promise<Project> => {
     const { data, error } = await supabase
       .from('projects')
-      .select('*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
+      .select(PROJECT_SELECT_QUERY)
       .eq('id', id)
       .single();
     if (error) throw error;
     return mapProject(data);
   },
 
-  createProject: async (data: CreateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string; applicationId?: string; projectId?: string; projectCode?: string }): Promise<Project> => {
-    const appId = data.applicationId || data.projectId;
+  createProject: async (data: CreateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string; applicationId?: string | null; projectId?: string | null; projectCode?: string; description?: string | null }): Promise<Project> => {
+    const appId = data.applicationId !== undefined ? (data.applicationId || null) : (data.projectId || null);
     const payload = await withAuditCreated({
       name: data.name,
       project_code: data.projectCode || null,
       application_id: appId,
+      description: data.description !== undefined ? (data.description ? data.description.trim() : null) : null,
       pic_client: data.picClient,
       customer: data.customer,
       pic_internal: data.picInternal,
@@ -203,7 +214,7 @@ export const projectsApi = {
     const { data: proj, error } = await supabase
       .from('projects')
       .insert(payload)
-      .select('*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
+      .select(PROJECT_SELECT_QUERY)
       .single();
     if (error) throw error;
 
@@ -223,12 +234,16 @@ export const projectsApi = {
     return mapProject(proj);
   },
 
-  updateProject: async (id: string, data: UpdateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string; applicationId?: string; projectId?: string; projectCode?: string }): Promise<Project> => {
-    const appId = data.applicationId !== undefined ? data.applicationId : data.projectId;
+  updateProject: async (id: string, data: UpdateProject & { poId?: string; companyId?: string; departmentId?: string; businessOwnerId?: string; applicationId?: string | null; projectId?: string | null; projectCode?: string; description?: string | null }): Promise<Project> => {
+    const appId = data.applicationId !== undefined
+      ? (data.applicationId || null)
+      : (data.projectId !== undefined ? (data.projectId || null) : undefined);
+
     const payload = await withAuditUpdated({
       name: data.name !== undefined ? data.name : undefined,
       project_code: data.projectCode !== undefined ? data.projectCode : undefined,
-      application_id: appId !== undefined ? (appId || null) : undefined,
+      application_id: appId,
+      description: data.description !== undefined ? (data.description ? data.description.trim() : null) : undefined,
       pic_client: data.picClient,
       customer: data.customer,
       pic_internal: data.picInternal,
@@ -251,7 +266,7 @@ export const projectsApi = {
       .from('projects')
       .update(payload)
       .eq('id', id)
-      .select('*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), po_projects(po_id, purchase_orders(po_number)), project_activities(parent_id, mandays, progress_pct, start_date, end_date, actual_start, actual_end)')
+      .select(PROJECT_SELECT_QUERY)
       .single();
     if (error) throw error;
 

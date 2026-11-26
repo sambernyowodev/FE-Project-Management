@@ -168,7 +168,7 @@ export const usersApi = {
     // 1. Fetch project_members for this member
     const { data: rawPm, error: pmErr } = await supabase
       .from('project_members')
-      .select('id, project_id, role:roles(name), assigned_mandays, project:projects(id, name, project_code, status, application:master_applications(application_code, name))')
+      .select('id, project_id, role:roles(name), assigned_mandays, project:projects(id, name, project_code, status, application:master_applications!left(id, name))')
       .eq('member_id', memberId);
 
     if (pmErr) throw pmErr;

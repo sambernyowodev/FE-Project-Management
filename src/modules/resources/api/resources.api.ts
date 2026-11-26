@@ -21,7 +21,7 @@ export const resourcesApi = {
     // 2. Fetch all project_members with project & role details
     const { data: rawProjectMembers, error: pmErr } = await supabase
       .from('project_members')
-      .select('id, member_id, role_id, assigned_mandays, actual_mandays, is_active, role:roles(id, code, name), project:projects(id, name, project_code, status, customer, start_date, end_date, total_mandays, application:master_applications(id, application_code, name, platform), project_activities(id, parent_id, mandays, assigned_to, progress_pct))');
+      .select('id, member_id, role_id, assigned_mandays, actual_mandays, is_active, role:roles(id, code, name), project:projects(id, name, project_code, status, customer, start_date, end_date, total_mandays, application:master_applications!left(id, name, platform), project_activities(id, parent_id, mandays, assigned_to, progress_pct))');
 
     if (pmErr) throw pmErr;
 

@@ -691,6 +691,7 @@ export type Database = {
           created_by: string | null
           customer: string | null
           deleted_at: string | null
+          description: string | null
           end_date: string | null
           id: string
           is_active: boolean
@@ -699,7 +700,7 @@ export type Database = {
           parent_project_id: string | null
           pic_client: string | null
           pic_internal: string | null
-          application_id: string
+          application_id: string | null
           project_code: string | null
           remarks: string | null
           repository_link: string | null
@@ -712,11 +713,12 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
-          application_id: string
+          application_id?: string | null
           created_at?: string
           created_by?: string | null
           customer?: string | null
           deleted_at?: string | null
+          description?: string | null
           end_date?: string | null
           id?: string
           is_active?: boolean
@@ -737,11 +739,12 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          application_id?: string
+          application_id?: string | null
           created_at?: string
           created_by?: string | null
           customer?: string | null
           deleted_at?: string | null
+          description?: string | null
           end_date?: string | null
           id?: string
           is_active?: boolean

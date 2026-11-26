@@ -7,6 +7,7 @@ import { useGetCompanies } from '@/modules/master/companies/hooks/useCompanies';
 import { useGetDepartments } from '@/modules/master/departments/hooks/useDepartments';
 import { useGetBusinessOwners } from '@/modules/master/business-owners/hooks/useBusinessOwners';
 import { useGetUsers } from '@/modules/master/users/hooks/useUsers';
+import { useGetMasterApplications } from '@/modules/master/applications/hooks/useMasterApplications';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
@@ -34,6 +35,8 @@ export function ProjectListPage() {
   const { data: rawDepartments = [] } = useGetDepartments(selectedCompany || undefined);
   const { data: usersRes } = useGetUsers({ perPage: 100 });
   const users = usersRes?.data || [];
+  const { data: masterAppData } = useGetMasterApplications({ perPage: 1000, sort: 'name' });
+  const masterApplications = masterAppData?.data || [];
 
   // Departments strictly based on selectedCompany
   const departments = selectedCompany
@@ -91,6 +94,16 @@ export function ProjectListPage() {
     label: b.name + (b.title ? ` (${b.title})` : ''),
     value: b.id,
   }));
+
+  const applicationFilterOptions = useMemo(() => {
+    return [
+      { label: 'Tanpa Aplikasi', value: 'null' },
+      ...masterApplications.map(app => ({
+        label: app.name,
+        value: app.id,
+      }))
+    ];
+  }, [masterApplications]);
 
   const projects = data?.data || [];
   const totalItems = data?.meta?.total || 0;
@@ -169,15 +182,28 @@ export function ProjectListPage() {
       cell: ({ row }) => (
         <div className="flex flex-col gap-0.5">
           <span className="font-semibold text-on-background">{row.original.name}</span>
-          <div className="flex items-center gap-1.5 text-xs text-secondary">
-            {row.original.application?.name && (
-              <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium text-[11px]">
-                {row.original.application.name}
-              </span>
-            )}
-            <span className="font-mono">{row.original.projectCode}</span>
-          </div>
+          <span className="font-mono text-xs text-secondary">{row.original.projectCode}</span>
         </div>
+      ),
+    },
+    {
+      id: 'applicationId',
+      header: 'Master Aplikasi',
+      accessorKey: 'applicationId',
+      meta: {
+        filterOptions: applicationFilterOptions,
+        filterPlaceholder: 'All Aplikasi',
+      },
+      cell: ({ row }) => (
+        row.original.application?.name ? (
+          <span className="inline-flex items-center px-2 py-0.5 rounded bg-primary/10 text-primary font-medium text-xs">
+            {row.original.application.name}
+          </span>
+        ) : (
+          <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-500/10 text-slate-500 font-medium text-xs">
+            Tanpa Aplikasi
+          </span>
+        )
       ),
     },
     {
