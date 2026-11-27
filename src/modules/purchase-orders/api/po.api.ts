@@ -48,7 +48,7 @@ export const poApi = {
   getPurchaseOrders: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: PurchaseOrder[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
     let query = supabase
       .from('purchase_orders')
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))', { count: 'exact' });
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))', { count: 'exact' });
 
     if (params?.search) {
       query = query.or(`po_name.ilike.%${params.search}%,po_number.ilike.%${params.search}%`);
@@ -117,7 +117,7 @@ export const poApi = {
   getPurchaseOrder: async (id: string): Promise<PurchaseOrder> => {
     const { data, error } = await supabase
       .from('purchase_orders')
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))')
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))')
       .eq('id', id)
       .single();
 
@@ -161,7 +161,7 @@ export const poApi = {
     const { data: newPo, error } = await supabase
       .from('purchase_orders')
       .insert(payload)
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))')
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))')
       .single();
 
     if (error) throw error;
@@ -186,7 +186,7 @@ export const poApi = {
       .from('purchase_orders')
       .update(payload)
       .eq('id', id)
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications(name)))')
+      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))')
       .single();
 
     if (error) throw error;
@@ -228,7 +228,7 @@ export const poApi = {
   getPurchaseOrdersByProject: async (projectId: string): Promise<PurchaseOrder[]> => {
     const { data, error } = await supabase
       .from('po_projects')
-      .select('purchase_orders(*, po_projects(*, projects(*, application:master_applications(name))))')
+      .select('purchase_orders(*, po_projects(*, projects(*, application:master_applications!left(name))))')
       .eq('project_id', projectId);
 
     if (error) throw error;
@@ -238,7 +238,7 @@ export const poApi = {
   getProjectsWithoutPO: async (): Promise<any[]> => {
     const { data: allProjects, error: err1 } = await supabase
       .from('projects')
-      .select('id, name, total_mandays, application:master_applications(name)');
+      .select('id, name, total_mandays, application:master_applications!left(name)');
 
     const { data: assignedProjects, error: err2 } = await supabase
       .from('po_projects')

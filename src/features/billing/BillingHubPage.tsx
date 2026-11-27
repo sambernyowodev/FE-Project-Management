@@ -314,7 +314,7 @@ export function BillingHubPage() {
                       <tbody className="divide-y divide-outline-variant">
                         {(billingDetail.details || []).map((detail: any) => {
                           const isSupport = billingDetail.billingType === 'SUPPORT';
-                          const itemName = detail.project?.project?.name || detail.project?.name || 'Unknown Project/Ticket';
+                          const itemName = detail.project?.name || detail.project?.project?.name || 'Unknown Project/Ticket';
 
                           return (
                             <tr key={detail.id} className="hover:bg-surface-container-lowest/50">

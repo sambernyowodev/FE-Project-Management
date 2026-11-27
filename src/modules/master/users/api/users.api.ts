@@ -184,7 +184,7 @@ export const usersApi = {
     // 3. Fetch activities assigned to this member
     const { data: rawActivities, count, error: actErr } = await supabase
       .from('project_activities')
-      .select('id, project_id, activity_name, feature, phase, progress_pct, project:projects(id, name, project_code, application:master_applications(application_code, name))', { count: 'exact' })
+      .select('id, project_id, activity_name, feature, phase, progress_pct, project:projects(id, name, project_code, application:master_applications!left(id, name))', { count: 'exact' })
       .eq('assigned_to', memberId);
 
     if (actErr) throw actErr;
@@ -192,7 +192,7 @@ export const usersApi = {
     const projects: MemberProjectRelation[] = (rawPm || []).map((pm: any) => ({
       id: pm.id,
       projectId: pm.project_id,
-      projectCode: pm.project?.project_code || pm.project?.application?.application_code || `PRJ-${pm.project_id}`,
+      projectCode: pm.project?.project_code || `PRJ-${pm.project_id}`,
       projectName: pm.project?.name || pm.project?.application?.name || 'Unnamed Project',
       status: pm.project?.status || 'UNKNOWN',
       roleName: pm.role?.name || 'Team Member',
@@ -211,7 +211,7 @@ export const usersApi = {
     const activities: MemberActivityRelation[] = (rawActivities || []).map((act: any) => ({
       id: act.id,
       projectId: act.project_id,
-      projectCode: act.project?.project_code || act.project?.application?.application_code || `PRJ-${act.project_id}`,
+      projectCode: act.project?.project_code || `PRJ-${act.project_id}`,
       projectName: act.project?.name || act.project?.application?.name || 'Unnamed Project',
       activityName: act.activity_name || 'Unnamed Task',
       feature: act.feature,

@@ -75,8 +75,7 @@ export function SupportFormPage() {
   };
 
   const filteredProjects = masterProjects.filter(p =>
-    p.name.toLowerCase().includes(projectSearchQuery.toLowerCase()) ||
-    (p.projectCode && p.projectCode.toLowerCase().includes(projectSearchQuery.toLowerCase()))
+    p.name.toLowerCase().includes(projectSearchQuery.toLowerCase())
   );
 
   const createMutation = useCreateSupportTicket();
@@ -118,8 +117,8 @@ export function SupportFormPage() {
 
       if (ticket) {
         setFormData({
-          projectName: ticket.masterProject?.name || '',
-          projectId: ticket.masterProjectId ? String(ticket.masterProjectId) : '',
+          projectName: ticket.application?.name || ticket.masterProject?.name || '',
+          projectId: ticket.applicationId ? String(ticket.applicationId) : (ticket.masterProjectId ? String(ticket.masterProjectId) : 'none'),
           newProjectName: '',
           poId: ticket.poId || '',
           companyId: ticket.companyId || '',
@@ -175,13 +174,8 @@ export function SupportFormPage() {
     e.preventDefault();
     setError('');
 
-    if (!formData.projectName && !formData.projectId) {
-      setError('Silakan pilih project terkait');
-      return;
-    }
-
     if (formData.projectId === 'new' && !formData.newProjectName.trim()) {
-      setError('Silakan isi nama project support baru');
+      setError('Silakan isi nama aplikasi baru terlebih dahulu');
       return;
     }
 
@@ -193,16 +187,16 @@ export function SupportFormPage() {
     }
 
     const selectedProj = masterProjects.find(p => String(p.id) === formData.projectId);
-    const masterProjectId = formData.projectId && formData.projectId !== 'new' && selectedProj
+    const applicationId = formData.projectId && formData.projectId !== 'new' && formData.projectId !== 'none' && selectedProj
       ? selectedProj.id
-      : undefined;
+      : null;
     const masterProjectName = formData.projectId === 'new'
-      ? formData.newProjectName
-      : (selectedProj ? selectedProj.name : formData.projectName);
+      ? formData.newProjectName.trim()
+      : undefined;
 
     const payload: any = {
-      projectName: masterProjectName,
-      masterProjectId,
+      applicationId,
+      masterProjectId: applicationId,
       masterProjectName,
       poId: formData.poId || null,
       companyId: formData.companyId || null,
@@ -322,21 +316,23 @@ export function SupportFormPage() {
             </h2>
 
             <div className="flex flex-col gap-5">
-              {/* Project Selection */}
+              {/* Master Aplikasi Selection */}
               <div className="flex flex-col gap-2" ref={projectContainerRef}>
-                <label className="text-sm font-semibold text-on-background">Project Terkait *</label>
+                <label className="text-sm font-semibold text-on-background">Master Aplikasi</label>
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setIsProjectDropdownOpen(!isProjectDropdownOpen)}
                     className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background font-semibold text-left flex justify-between items-center cursor-pointer"
                   >
-                    <span className={formData.projectId ? 'text-on-background' : 'text-secondary'}>
+                    <span className={formData.projectId && formData.projectId !== 'none' ? 'text-on-background' : 'text-secondary'}>
                       {formData.projectId === 'new'
-                        ? '+ Tambah Project Baru (Support)'
-                        : masterProjects.find(p => String(p.id) === formData.projectId)
-                          ? masterProjects.find(p => String(p.id) === formData.projectId)?.name
-                          : '-- Pilih Project --'}
+                        ? '+ Tambah Aplikasi Baru'
+                        : formData.projectId === 'none'
+                          ? '-- Tanpa Aplikasi --'
+                          : masterProjects.find(p => String(p.id) === formData.projectId)
+                            ? masterProjects.find(p => String(p.id) === formData.projectId)?.name
+                            : '-- Tanpa Aplikasi --'}
                     </span>
                     <span className="text-secondary text-xs">▼</span>
                   </button>
@@ -345,13 +341,24 @@ export function SupportFormPage() {
                     <div className="absolute z-50 left-0 right-0 mt-1 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg flex flex-col p-2 gap-2 max-h-80">
                       <input
                         type="text"
-                        placeholder="Cari Project..."
+                        placeholder="Cari Master Aplikasi..."
                         value={projectSearchQuery}
                         onChange={e => setProjectSearchQuery(e.target.value)}
                         className="w-full px-3 py-1.5 border border-outline-variant rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-primary bg-background"
                         autoFocus
                       />
                       <div className="overflow-y-auto flex flex-col max-h-48 gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleProjectSelect('none');
+                            setIsProjectDropdownOpen(false);
+                            setProjectSearchQuery('');
+                          }}
+                          className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low rounded transition-colors cursor-pointer text-secondary italic ${formData.projectId === 'none' || !formData.projectId ? 'bg-surface-container-high font-bold' : ''}`}
+                        >
+                          -- Tanpa Aplikasi --
+                        </button>
                         {filteredProjects.length > 0 ? (
                           filteredProjects.map(p => (
                             <button
@@ -369,7 +376,7 @@ export function SupportFormPage() {
                           ))
                         ) : (
                           <div className="px-3 py-2 text-xs text-secondary text-center">
-                            Tidak ditemukan project
+                            Tidak ditemukan aplikasi
                           </div>
                         )}
 
@@ -384,7 +391,7 @@ export function SupportFormPage() {
                           }}
                           className={`w-full px-3 py-2 text-left text-sm hover:bg-surface-container-low text-primary font-bold rounded transition-colors cursor-pointer ${formData.projectId === 'new' ? 'bg-surface-container-high' : ''}`}
                         >
-                          + Tambah Project Baru (Support)
+                          + Tambah Aplikasi Baru
                         </button>
                       </div>
                     </div>
@@ -394,7 +401,7 @@ export function SupportFormPage() {
 
               {formData.projectId === 'new' && (
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="newProjectName" className="text-sm font-semibold text-on-background">Nama Project Support Baru *</label>
+                  <label htmlFor="newProjectName" className="text-sm font-semibold text-on-background">Nama Aplikasi Baru *</label>
                   <input
                     id="newProjectName"
                     name="newProjectName"
@@ -403,7 +410,7 @@ export function SupportFormPage() {
                     value={formData.newProjectName}
                     onChange={handleChange}
                     className="w-full px-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background"
-                    placeholder="e.g. Project Support A"
+                    placeholder="e.g. Aplikasi HRIS"
                   />
                 </div>
               )}

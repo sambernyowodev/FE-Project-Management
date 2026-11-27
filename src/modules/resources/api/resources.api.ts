@@ -28,7 +28,7 @@ export const resourcesApi = {
     // 3. Fetch all support_ticket_assignees with ticket & role details
     const { data: rawSupportAssignees, error: staErr } = await supabase
       .from('support_ticket_assignees')
-      .select('id, member_id, role_id, hours_spent, status, start_date, end_date, role:roles(id, code, name), ticket:support_tickets(id, ticket_code, issue_title, status, customer, start_date, end_date, application:master_applications(id, name))');
+      .select('id, member_id, role_id, hours_spent, status, start_date, end_date, role:roles(id, code, name), ticket:support_tickets(id, ticket_code, issue_title, status, customer, start_date, end_date, application:master_applications!left(id, name))');
 
     if (staErr) throw staErr;
 
@@ -63,7 +63,7 @@ export const resourcesApi = {
       const detail: MemberProjectDetail = {
         id: pm.id,
         projectId: proj?.id || '',
-        projectCode: proj?.project_code || projApp?.application_code || projApp?.project_code || `PRJ-${proj?.id || ''}`,
+        projectCode: proj?.project_code || `PRJ-${proj?.id || ''}`,
         projectName: proj?.name || projApp?.name || 'Unnamed Project',
         customer: proj?.customer || '',
         platform: projApp?.platform || '',

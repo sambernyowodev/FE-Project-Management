@@ -45,7 +45,7 @@ export const billingApi = {
 
     const { data: details, error: err2 } = await supabase
       .from('billing_details')
-      .select('*, roles(*), projects(id, name, application:master_applications(name))')
+      .select('*, roles(*), projects(id, name, application:master_applications!left(name))')
       .eq('billing_id', id);
 
     if (err2) throw err2;
@@ -108,7 +108,7 @@ export const billingApi = {
       // Fetch projects
       const { data: projectsData, error: projErr } = await supabase
         .from('projects')
-        .select('*, application:master_applications(name)')
+        .select('*, application:master_applications!left(name)')
         .in('id', dto.projectIds || []);
 
       if (projErr) throw projErr;
@@ -201,7 +201,7 @@ export const billingApi = {
     if (hasSupportTicketIds) {
       const { data: assignees, error: assigneesErr } = await supabase
         .from('support_ticket_assignees')
-        .select('*, members(*), roles(*), support_tickets(*, application:master_applications(name))')
+        .select('*, members(*), roles(*), support_tickets(*, application:master_applications!left(name))')
         .in('support_ticket_id', dto.supportTicketIds || []);
 
       if (assigneesErr) throw assigneesErr;
@@ -221,7 +221,7 @@ export const billingApi = {
           if (!projectEntity) {
             const { data: pEntity } = await supabase
               .from('projects')
-              .select('*, application:master_applications(name)')
+              .select('*, application:master_applications!left(name)')
               .or(`application_id.eq.${targetAppId},project_id.eq.${targetAppId}`)
               .maybeSingle();
 
@@ -235,7 +235,7 @@ export const billingApi = {
           }
         }
 
-        const appName = assignee.support_tickets?.application?.name || assignee.support_tickets?.master_projects?.name || 'Unknown Project';
+        const appName = assignee.support_tickets?.application?.name || assignee.support_tickets?.master_projects?.name || 'Tanpa Aplikasi';
         detailItems.push({
           projectId: projId,
           projectName: `[SUP] ${appName} - ${assignee.support_tickets?.ticket_code} (${assignee.support_tickets?.issue_title})`,

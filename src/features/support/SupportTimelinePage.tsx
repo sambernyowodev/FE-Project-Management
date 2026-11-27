@@ -104,8 +104,8 @@ export function SupportTimelinePage() {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-bold text-on-background">{ticket.masterProject?.name
-                  || 'Project Tanpa Nama'}</h2>
+                <h2 className="text-xl font-bold text-on-background">{ticket.application?.name || ticket.masterProject?.name
+                  || 'Tanpa Aplikasi'}</h2>
                 <span className="text-xs font-mono text-secondary px-2 py-0.5 bg-surface rounded border border-outline-variant">
                   {ticket.ticketCode}
                 </span>

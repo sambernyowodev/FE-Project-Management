@@ -16,6 +16,7 @@ import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { useGetCompanies } from '@/modules/master/companies/hooks/useCompanies';
 import { useGetDepartments } from '@/modules/master/departments/hooks/useDepartments';
 import { useGetBusinessOwners } from '@/modules/master/business-owners/hooks/useBusinessOwners';
+import { useGetMasterProjects } from '@/modules/master/projects/hooks/useMasterProjects';
 
 const getTodayString = () => {
   const d = new Date();
@@ -134,12 +135,15 @@ export function ReportsPage() {
 
   // Master Data Hook
   const { data: companies = [] } = useGetCompanies();
+  const { data: masterAppsRes } = useGetMasterProjects({ perPage: 1000 });
+  const masterApps = masterAppsRes?.data || [];
 
   // Project Overview Filters
   const [projectStartDate, setProjectStartDate] = useState(getStartOfYearString());
   const [projectEndDate, setProjectEndDate] = useState(getTodayString());
   const [projectStatusFilter, setProjectStatusFilter] = useState('ALL');
   const [projectBillingFilter, setProjectBillingFilter] = useState<'ALL' | 'BILLED' | 'UNBILLED'>('ALL');
+  const [projectApplicationFilter, setProjectApplicationFilter] = useState('');
   const [projectCompanyFilter, setProjectCompanyFilter] = useState('');
   const [projectDepartmentFilter, setProjectDepartmentFilter] = useState('');
   const [projectBusinessOwnerFilter, setProjectBusinessOwnerFilter] = useState('');
@@ -151,6 +155,7 @@ export function ReportsPage() {
   const [supportStartDate, setSupportStartDate] = useState(getStartOfYearString());
   const [supportEndDate, setSupportEndDate] = useState(getTodayString());
   const [supportStatusFilter, setSupportStatusFilter] = useState('ALL');
+  const [supportApplicationFilter, setSupportApplicationFilter] = useState('');
   const [supportCompanyFilter, setSupportCompanyFilter] = useState('');
   const [supportDepartmentFilter, setSupportDepartmentFilter] = useState('');
   const [supportBusinessOwnerFilter, setSupportBusinessOwnerFilter] = useState('');
@@ -288,6 +293,7 @@ export function ReportsPage() {
         id: p.id,
         name: p.name,
         projectCode: p.projectCode,
+        applicationId: p.applicationId || null,
         companyId: p.companyId,
         departmentId: p.departmentId,
         businessOwnerId: p.businessOwnerId,
@@ -318,6 +324,11 @@ export function ReportsPage() {
       if (projectBillingFilter === 'BILLED' && !p.isBilled) return false;
       if (projectBillingFilter === 'UNBILLED' && p.isBilled) return false;
       // Filter by Master Data
+      if (projectApplicationFilter === 'null') {
+        if (p.applicationId) return false;
+      } else if (projectApplicationFilter && p.applicationId !== projectApplicationFilter) {
+        return false;
+      }
       if (projectCompanyFilter && p.companyId !== projectCompanyFilter) return false;
       if (projectDepartmentFilter && p.departmentId !== projectDepartmentFilter) return false;
       if (projectBusinessOwnerFilter && p.businessOwnerId !== projectBusinessOwnerFilter) return false;
@@ -356,7 +367,8 @@ export function ReportsPage() {
       return {
         id: t.id,
         ticketCode: t.ticketCode,
-        projectName: t.masterProject?.name || 'Project Tanpa Nama',
+        applicationId: t.applicationId || t.masterProjectId || null,
+        projectName: t.application?.name || t.masterProject?.name || 'Tanpa Aplikasi',
         companyId: t.companyId,
         departmentId: t.departmentId,
         businessOwnerId: t.businessOwnerId,
@@ -375,6 +387,11 @@ export function ReportsPage() {
       // Filter by Status
       if (supportStatusFilter !== 'ALL' && t.status !== supportStatusFilter) return false;
       // Filter by Master Data
+      if (supportApplicationFilter === 'null') {
+        if (t.applicationId) return false;
+      } else if (supportApplicationFilter && t.applicationId !== supportApplicationFilter) {
+        return false;
+      }
       if (supportCompanyFilter && t.companyId !== supportCompanyFilter) return false;
       if (supportDepartmentFilter && t.departmentId !== supportDepartmentFilter) return false;
       if (supportBusinessOwnerFilter && t.businessOwnerId !== supportBusinessOwnerFilter) return false;
@@ -445,7 +462,7 @@ export function ReportsPage() {
 
     const metaData = [
       { key: 'Ticket Code', value: ticket.ticketCode },
-      { key: 'Project', value: ticket.masterProject?.name || '-' },
+      { key: 'Master Aplikasi', value: ticket.application?.name || ticket.masterProject?.name || 'Tanpa Aplikasi' },
       { key: 'Customer', value: ticket.customer || '-' },
       { key: 'PIC Client', value: ticket.picClient || '-' },
       { key: 'Judul Issue', value: ticket.issueTitle },
@@ -694,7 +711,7 @@ export function ReportsPage() {
 
     const supportRows = filteredSupport.map(t => ({
       'Ticket Code': t.ticketCode,
-      'Nama Project': t.projectName,
+      'Master Aplikasi': t.projectName,
       'Judul Issue': t.issueTitle,
       'Customer / Company': t.customer,
       'Department': t.departmentName,
@@ -918,6 +935,21 @@ export function ReportsPage() {
                       </div>
 
                       <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-bold text-on-background">Master Aplikasi</label>
+                        <select
+                          value={projectApplicationFilter}
+                          onChange={(e) => setProjectApplicationFilter(e.target.value)}
+                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 font-medium"
+                        >
+                          <option value="">Semua Aplikasi</option>
+                          <option value="null">Tanpa Aplikasi</option>
+                          {masterApps.map(app => (
+                            <option key={app.id} value={app.id}>{app.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-col gap-1.5">
                         <label className="text-xs font-bold text-on-background">Client PIC (Business Owner)</label>
                         <select
                           value={projectBusinessOwnerFilter}
@@ -942,6 +974,7 @@ export function ReportsPage() {
                           setProjectEndDate(getTodayString());
                           setProjectStatusFilter('ALL');
                           setProjectBillingFilter('ALL');
+                          setProjectApplicationFilter('');
                           setProjectCompanyFilter('');
                           setProjectDepartmentFilter('');
                           setProjectBusinessOwnerFilter('');
@@ -1392,6 +1425,21 @@ export function ReportsPage() {
                       </div>
 
                       <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-bold text-on-background">Master Aplikasi</label>
+                        <select
+                          value={supportApplicationFilter}
+                          onChange={(e) => setSupportApplicationFilter(e.target.value)}
+                          className="w-full px-3 py-2 border border-outline-variant rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 font-medium"
+                        >
+                          <option value="">Semua Aplikasi</option>
+                          <option value="null">Tanpa Aplikasi</option>
+                          {masterApps.map(app => (
+                            <option key={app.id} value={app.id}>{app.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-col gap-1.5">
                         <label className="text-xs font-bold text-on-background">Client PIC (Business Owner)</label>
                         <select
                           value={supportBusinessOwnerFilter}
@@ -1415,6 +1463,7 @@ export function ReportsPage() {
                           setSupportStartDate(getStartOfYearString());
                           setSupportEndDate(getTodayString());
                           setSupportStatusFilter('ALL');
+                          setSupportApplicationFilter('');
                           setSupportCompanyFilter('');
                           setSupportDepartmentFilter('');
                           setSupportBusinessOwnerFilter('');
@@ -1463,7 +1512,7 @@ export function ReportsPage() {
                             <thead>
                               <tr className="bg-surface-container-low border-b border-outline-variant text-[10px] font-bold text-secondary uppercase tracking-wider">
                                 <th className="px-6 py-3.5">Ticket Code</th>
-                                <th className="px-6 py-3.5">Nama Project</th>
+                                <th className="px-6 py-3.5">Master Aplikasi</th>
                                 <th className="px-6 py-3.5">Judul Issue</th>
                                 <th className="px-6 py-3.5">Customer</th>
                                 <th className="px-6 py-3.5">Status</th>
@@ -1562,7 +1611,7 @@ export function ReportsPage() {
                           <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-col gap-2">
                             <div className="flex items-center gap-2 font-bold text-on-background text-sm">
                               <Briefcase className="w-4 h-4 text-primary" />
-                              <span>{ticket.masterProject?.name || 'Project Tanpa Nama'}</span>
+                              <span>{ticket.application?.name || ticket.masterProject?.name || 'Tanpa Aplikasi'}</span>
                               <span className="text-xs font-mono text-secondary px-2 py-0.5 bg-background rounded border border-outline-variant">
                                 {ticket.ticketCode}
                               </span>

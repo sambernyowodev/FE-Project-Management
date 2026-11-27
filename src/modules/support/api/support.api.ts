@@ -112,53 +112,6 @@ async function generateUniqueTicketCode(): Promise<string> {
   return ticketCode;
 }
 
-async function generateUniqueMasterProjectCode(): Promise<string> {
-  const year = new Date().getFullYear();
-  const prefix = `APP-${year}-`;
-
-  const { data: list } = await supabase
-    .from('master_applications')
-    .select('application_code')
-    .like('application_code', `${prefix}%`)
-    .order('application_code', { ascending: false })
-    .limit(100);
-
-  let nextNum = 1;
-  if (list && list.length > 0) {
-    const numbers = list.map(item => {
-      const parts = (item.application_code || '').split('-');
-      if (parts.length >= 3) {
-        const num = parseInt(parts[2], 10);
-        return isNaN(num) ? 0 : num;
-      }
-      return 0;
-    });
-    nextNum = Math.max(...numbers, 0) + 1;
-  }
-
-  let appCode = `${prefix}${String(nextNum).padStart(3, '0')}`;
-
-  let isUnique = false;
-  let attempts = 0;
-  while (!isUnique && attempts < 25) {
-    attempts++;
-    const { data: existing } = await supabase
-      .from('master_applications')
-      .select('id')
-      .eq('application_code', appCode)
-      .maybeSingle();
-
-    if (!existing) {
-      isUnique = true;
-    } else {
-      nextNum++;
-      appCode = `${prefix}${String(nextNum).padStart(3, '0')}`;
-    }
-  }
-
-  return appCode;
-}
-
 export const supportApi = {
   getTickets: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: SupportTicket[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
     const canUsePo = await checkPoIdSupportColumn();
@@ -187,6 +140,12 @@ export const supportApi = {
               query = query.eq('business_owner_id', val);
             } else if (key === 'poId' && canUsePo) {
               query = query.eq('po_id', val);
+            } else if (key === 'applicationId' || key === 'masterProjectId') {
+              if (val === 'null' || val === null) {
+                query = query.is('application_id', null);
+              } else {
+                query = query.eq('application_id', val);
+              }
             } else if (key === 'ticketCode') {
               query = query.ilike('ticket_code', `%${val}%`);
             } else if (key === 'projectName') {
@@ -240,8 +199,8 @@ export const supportApi = {
   getTicketById: async (id: string): Promise<SupportTicket> => {
     const canUsePo = await checkPoIdSupportColumn();
     const selectQuery = canUsePo
-      ? '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
-      : '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
+      ? '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
+      : '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
 
     const { data, error } = await supabase
       .from('support_tickets')
@@ -253,7 +212,7 @@ export const supportApi = {
   },
 
   createTicket: async (data: CreateSupportTicket & { companyId?: string; departmentId?: string; businessOwnerId?: string }): Promise<SupportTicket> => {
-    let masterProjectId = (data as any).applicationId || data.masterProjectId;
+    let masterProjectId: string | null = (data as any).applicationId ?? data.masterProjectId ?? null;
 
     if (!masterProjectId && data.masterProjectName) {
       const { data: existingMaster } = await supabase
@@ -311,8 +270,8 @@ export const supportApi = {
     const insertPayload = await withAuditCreated(rawInsertPayload);
 
     const selectQuery = canUsePo
-      ? '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
-      : '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
+      ? '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
+      : '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
 
     const { data: ticket, error } = await supabase
       .from('support_tickets')
@@ -324,7 +283,10 @@ export const supportApi = {
   },
 
   updateTicket: async (id: string, data: UpdateSupportTicket & { companyId?: string; departmentId?: string; businessOwnerId?: string }): Promise<SupportTicket> => {
-    let masterProjectId = (data as any).applicationId || data.masterProjectId;
+    let masterProjectId: string | null | undefined =
+      (data as any).applicationId !== undefined
+        ? ((data as any).applicationId || null)
+        : (data.masterProjectId !== undefined ? (data.masterProjectId || null) : undefined);
 
     if (!masterProjectId && data.masterProjectName) {
       const { data: existingMaster } = await supabase
@@ -336,10 +298,7 @@ export const supportApi = {
       if (existingMaster) {
         masterProjectId = existingMaster.id;
       } else {
-        const appCode = await generateUniqueMasterProjectCode();
-
         const masterPayload = await withAuditCreated({
-          application_code: appCode,
           name: data.masterProjectName,
           description: `Created automatically during support ticket update for ${data.masterProjectName}`,
           platform: 'OS',
@@ -382,8 +341,8 @@ export const supportApi = {
     const updatePayload = await withAuditUpdated(rawUpdatePayload);
 
     const selectQuery = canUsePo
-      ? '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
-      : '*, application:master_applications(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
+      ? '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*), purchase_orders:purchase_orders(*)'
+      : '*, application:master_applications!left(*), company:companies(*), department:departments(*), business_owner:business_owners(*)';
 
     const { data: ticket, error } = await supabase
       .from('support_tickets')

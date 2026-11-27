@@ -6,6 +6,7 @@ import {
   useDeleteSupportTicket
 } from '@/modules/support/hooks/useSupportTickets';
 import { useGetPurchaseOrders } from '@/modules/purchase-orders/hooks/usePurchaseOrders';
+import { useGetMasterProjects } from '@/modules/master/projects/hooks/useMasterProjects';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
@@ -35,10 +36,22 @@ export function SupportListPage() {
   const { data: poData } = useGetPurchaseOrders({ perPage: 100 });
   const purchaseOrders = poData?.data || [];
 
+  const { data: masterAppsData } = useGetMasterProjects({ perPage: 1000 });
+  const masterApps = masterAppsData?.data || [];
+
   const poFilterOptions = purchaseOrders.map(po => ({
     label: po.poNumber || '-',
     value: po.id,
   }));
+
+  const appFilterOptions = [
+    { label: 'All Aplikasi', value: '' },
+    { label: 'Tanpa Aplikasi', value: 'null' },
+    ...masterApps.map(app => ({
+      label: app.name,
+      value: app.id,
+    })),
+  ];
 
   const deleteMutation = useDeleteSupportTicket();
 
@@ -85,11 +98,18 @@ export function SupportListPage() {
       ),
     },
     {
-      id: 'projectName',
-      header: 'Project Name',
+      id: 'applicationId',
+      header: 'Master Aplikasi',
       accessorKey: 'projectName',
+      meta: {
+        filterOptions: appFilterOptions,
+      },
       cell: ({ row }) => (
-        <span className="font-semibold text-on-background">{row.original.projectName || '-'}</span>
+        row.original.application?.name || row.original.projectName ? (
+          <span className="font-semibold text-on-background">{row.original.application?.name || row.original.projectName}</span>
+        ) : (
+          <span className="text-xs italic text-secondary bg-surface-container-low px-2 py-0.5 rounded">Tanpa Aplikasi</span>
+        )
       ),
     },
     {
