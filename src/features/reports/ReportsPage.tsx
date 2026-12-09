@@ -294,6 +294,7 @@ export function ReportsPage() {
         name: p.name,
         projectCode: p.projectCode,
         applicationId: p.applicationId || null,
+        applicationName: p.application?.name || p.project?.name || 'Tanpa Aplikasi',
         companyId: p.companyId,
         departmentId: p.departmentId,
         businessOwnerId: p.businessOwnerId,
@@ -684,10 +685,10 @@ export function ReportsPage() {
       { key: 'Filter Status Project', value: projectStatusFilter },
       { key: 'Filter Status Penagihan', value: projectBillingFilter === 'ALL' ? 'Semua' : (projectBillingFilter === 'BILLED' ? 'Ditagih' : 'Belum Ditagih') },
       { key: 'Total Project', value: filteredProjects.length },
-      { key: 'Total Mandays Plan', value: filteredProjects.reduce((sum, p) => sum + (p.planMandays || 0), 0) },
-      { key: 'Total Mandays Actual', value: filteredProjects.reduce((sum, p) => sum + (p.totalMandays || 0), 0) },
-      { key: 'Total Mandays Ditagih', value: filteredProjects.filter(p => p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays || 0), 0) },
-      { key: 'Total Mandays Belum Ditagih', value: filteredProjects.filter(p => !p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays || 0), 0) },
+      { key: 'Total Mandays Plan', value: filteredProjects.reduce((sum, p) => sum + Math.round(Number(p.planMandays || 0)), 0) },
+      { key: 'Total Mandays Actual', value: filteredProjects.reduce((sum, p) => sum + Math.round(Number(p.totalMandays || 0)), 0) },
+      { key: 'Total Mandays Ditagih', value: filteredProjects.filter(p => p.isBilled).reduce((sum, p) => sum + Math.round(Number(p.totalMandays || 0)), 0) },
+      { key: 'Total Mandays Belum Ditagih', value: filteredProjects.filter(p => !p.isBilled).reduce((sum, p) => sum + Math.round(Number(p.totalMandays || 0)), 0) },
       { key: 'Report Date', value: new Date().toLocaleDateString() }
     ];
 
@@ -754,10 +755,10 @@ export function ReportsPage() {
   const overallProjectsFiltered = getOverallProjectData();
   const overallSupportFiltered = getOverallSupportData();
 
-  const overallTotalProjectMandays = overallProjectsFiltered.reduce((sum, p) => sum + p.totalMandays, 0);
-  const overallTotalPlanMandays = overallProjectsFiltered.reduce((sum, p) => sum + (p.planMandays || 0), 0);
-  const overallBilledProjectMandays = overallProjectsFiltered.filter(p => p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays), 0);
-  const overallUnbilledProjectMandays = overallProjectsFiltered.filter(p => !p.isBilled).reduce((sum, p) => sum + (p.planMandays || p.totalMandays), 0);
+  const overallTotalProjectMandays = overallProjectsFiltered.reduce((sum, p) => sum + Math.round(Number(p.totalMandays || 0)), 0);
+  const overallTotalPlanMandays = overallProjectsFiltered.reduce((sum, p) => sum + Math.round(Number(p.planMandays || 0)), 0);
+  const overallBilledProjectMandays = overallProjectsFiltered.filter(p => p.isBilled).reduce((sum, p) => sum + Math.round(Number(p.totalMandays || 0)), 0);
+  const overallUnbilledProjectMandays = overallProjectsFiltered.filter(p => !p.isBilled).reduce((sum, p) => sum + Math.round(Number(p.totalMandays || 0)), 0);
   const overallBilledCount = overallProjectsFiltered.filter(p => p.isBilled).length;
 
   return (
@@ -1059,10 +1060,9 @@ export function ReportsPage() {
                           <table className="w-full text-left border-collapse text-xs">
                             <thead>
                               <tr className="bg-surface-container-low border-b border-outline-variant text-[10px] font-bold text-secondary uppercase tracking-wider">
-                                <th className="px-6 py-3.5">Code</th>
                                 <th className="px-6 py-3.5">Nama Project</th>
-                                <th className="px-6 py-3.5">Platform</th>
-                                <th className="px-6 py-3.5">Customer</th>
+                                <th className="px-6 py-3.5">Aplikasi</th>
+                                <th className="px-6 py-3.5">PIC Client</th>
                                 <th className="px-6 py-3.5">Status</th>
                                 <th className="px-6 py-3.5">Status Tagihan</th>
                                 <th className="px-6 py-3.5 text-right">Mandays Plan</th>
@@ -1074,10 +1074,9 @@ export function ReportsPage() {
                               {overallProjectsFiltered.length > 0 ? (
                                 overallProjectsFiltered.map((p) => (
                                   <tr key={p.id} className="hover:bg-surface-container-low/30 transition-colors">
-                                    <td className="px-6 py-4 font-mono text-secondary">{p.projectCode}</td>
                                     <td className="px-6 py-4 font-bold text-on-background">{p.name}</td>
-                                    <td className="px-6 py-4 text-secondary">{p.platform}</td>
-                                    <td className="px-6 py-4 text-secondary">{p.customer}</td>
+                                    <td className="px-6 py-4 text-secondary">{p.applicationName}</td>
+                                    <td className="px-6 py-4 text-secondary">{p.businessOwnerName}</td>
                                     <td className="px-6 py-4 whitespace-nowrap">
                                       <StatusBadge status={p.status || 'PLANNING'} />
                                     </td>
@@ -1103,14 +1102,14 @@ export function ReportsPage() {
                                 ))
                               ) : (
                                 <tr>
-                                  <td colSpan={9} className="px-6 py-8 text-center text-secondary">
+                                  <td colSpan={8} className="px-6 py-8 text-center text-secondary">
                                     Tidak ada data project yang sesuai dengan filter.
                                   </td>
                                 </tr>
                               )}
                               {overallProjectsFiltered.length > 0 && (
                                 <tr className="font-bold bg-surface-container-high/20 border-t border-outline-variant text-on-background">
-                                  <td className="px-6 py-4" colSpan={6}>Total Project Mandays</td>
+                                  <td className="px-6 py-4" colSpan={5}>Total Project Mandays</td>
                                   <td className="px-6 py-4 text-right font-mono text-on-background">
                                     {Math.round(overallTotalPlanMandays)} md
                                   </td>
