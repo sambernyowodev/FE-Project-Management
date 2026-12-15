@@ -215,22 +215,23 @@ export function ActivityFormModal({
 
     const payload: any = {
       projectId,
-      activityName: formData.activityName,
-      description: formData.description || undefined,
-      feature: formData.feature || undefined,
-      subFeature: formData.subFeature || undefined,
-      details: formData.details || undefined,
-      mandays: formData.mandays ? Math.round(Number(formData.mandays)) : undefined,
-      startDate: formData.startDate || undefined,
-      endDate: formData.endDate || undefined,
-      actualStart: formData.actualStart || formData.startDate || undefined,
-      actualEnd: formData.actualEnd || formData.endDate || undefined,
-      progressPct: Math.round(Number(formData.progressPct)),
+      activityName: formData.activityName.trim(),
+      description: formData.description.trim() || null,
+      feature: formData.feature.trim() || null,
+      subFeature: formData.subFeature.trim() || null,
+      details: formData.details.trim() || null,
+      durationDays: formData.durationDays !== '' ? Math.round(Number(formData.durationDays)) : 0,
+      mandays: formData.mandays !== '' ? Math.round(Number(formData.mandays)) : 0,
+      startDate: formData.startDate || null,
+      endDate: formData.endDate || null,
+      actualStart: formData.actualStart || formData.startDate || null,
+      actualEnd: formData.actualEnd || formData.endDate || null,
+      progressPct: Math.round(Number(formData.progressPct || 0)),
       phase: formData.phase,
       assignedToId: hasSubtasks ? null : (formData.assignedToId || null),
       parentId: hasSubtasks ? null : (formData.parentId || null),
       isMilestone: hasSubtasks ? false : formData.isMilestone,
-      sortOrder: Math.round(Number(formData.sortOrder))
+      sortOrder: Math.round(Number(formData.sortOrder || 0))
     };
 
     if (isEditing && activity) {
