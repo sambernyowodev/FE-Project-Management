@@ -114,27 +114,38 @@ export function POListPage() {
       accessorKey: 'totalMandays',
       meta: { filterType: 'number' },
       cell: ({ row }) => (
-        <span className="font-medium text-on-background">{row.original.totalMandays || 0}</span>
+        <span className="font-medium text-on-background">{row.original.totalMandays || 0} md</span>
       ),
     },
     {
-      id: 'allocatedMandays',
-      header: 'Allocated Mandays',
-      accessorKey: 'allocatedMandays',
+      id: 'usedMandays',
+      header: 'Sudah Dikerjakan',
+      accessorKey: 'usedMandays',
       meta: { filterType: 'number' },
       cell: ({ row }) => (
-        <span className="font-medium text-secondary">{row.original.allocatedMandays || 0}</span>
+        <div className="flex flex-col">
+          <span className="font-semibold text-primary">{row.original.usedMandays || 0} md</span>
+          {(row.original.usedSupportMandays || 0) > 0 && (
+            <span className="text-[10px] text-secondary">
+              Prj: {row.original.usedProjectMandays || 0} • Sup: {row.original.usedSupportMandays || 0}
+            </span>
+          )}
+        </div>
       ),
     },
     {
-      id: 'remainingMandays',
-      header: 'Remaining Mandays',
-      accessorKey: 'remainingMandays',
+      id: 'remainingUsedMandays',
+      header: 'Sisa (Hutang) Mandays',
+      accessorKey: 'remainingUsedMandays',
       meta: { filterType: 'number' },
       cell: ({ row }) => {
-        const val = row.original.remainingMandays || 0;
-        const color = val < 0 ? 'text-error font-semibold' : val > 0 ? 'text-success font-semibold' : 'text-secondary';
-        return <span className={color}>{val}</span>;
+        const val = row.original.remainingUsedMandays ?? 0;
+        const color = val < 0
+          ? 'text-error font-semibold'
+          : val > 0
+            ? 'text-amber-600 dark:text-amber-400 font-semibold'
+            : 'text-emerald-600 dark:text-emerald-400 font-semibold';
+        return <span className={color}>{val} md</span>;
       },
     },
     {

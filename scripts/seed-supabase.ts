@@ -197,7 +197,7 @@ async function seed() {
 
   console.log('Registering portal administrators in Supabase Auth...');
   for (const adm of adminsToCreate) {
-    const { data: newAuth, error: createErr } = await supabase.auth.admin.createUser({
+    const { error: createErr } = await supabase.auth.admin.createUser({
       email: adm.email,
       password: 'Password123',
       email_confirm: true,

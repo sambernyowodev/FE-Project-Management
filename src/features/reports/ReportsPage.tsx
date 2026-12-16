@@ -272,16 +272,15 @@ export function ReportsPage() {
       const projActivities = allProjectActivities[p.id] || [];
       const projMembers = allProjectMembers[p.id] || [];
 
-      // Filter activities by date range if specified
+      // Filter activities by date range if specified (using actual dates first, fallback to plan dates)
       const filteredActivities = projActivities.filter((act: any) => {
         if (!projectStartDate && !projectEndDate) return true;
-        const actDate = act.startDate ? new Date(act.startDate) : (p.startDate ? new Date(p.startDate) : null);
-        if (!actDate) return true;
-        const start = projectStartDate ? new Date(projectStartDate) : null;
-        const end = projectEndDate ? new Date(projectEndDate) : null;
+        const aStart = (act.actualStart || act.startDate || p.actualStart || p.startDate || '').slice(0, 10);
+        const aEnd = (act.actualEnd || act.endDate || aStart || p.actualEnd || p.endDate || '').slice(0, 10);
+        if (!aStart && !aEnd) return true;
 
-        if (start && actDate < start) return false;
-        if (end && actDate > end) return false;
+        if (projectStartDate && aEnd && aEnd < projectStartDate) return false;
+        if (projectEndDate && aStart && aStart > projectEndDate) return false;
         return true;
       });
 
@@ -305,6 +304,8 @@ export function ReportsPage() {
         status: p.status,
         startDate: p.startDate,
         endDate: p.endDate,
+        actualStart: p.actualStart || p.startDate || null,
+        actualEnd: p.actualEnd || p.endDate || null,
         memberCount: projMembers.length,
         totalMandays,
         planMandays: Number(p.totalMandays || 0),
@@ -333,15 +334,13 @@ export function ReportsPage() {
       if (projectCompanyFilter && p.companyId !== projectCompanyFilter) return false;
       if (projectDepartmentFilter && p.departmentId !== projectDepartmentFilter) return false;
       if (projectBusinessOwnerFilter && p.businessOwnerId !== projectBusinessOwnerFilter) return false;
-      // Filter by Date Range
+      // Filter by Date Range (using actual project dates first, fallback to plan dates)
       if (projectStartDate || projectEndDate) {
-        const start = projectStartDate ? new Date(projectStartDate) : null;
-        const end = projectEndDate ? new Date(projectEndDate) : null;
-        const pStart = p.startDate ? new Date(p.startDate) : null;
-        const pEnd = p.endDate ? new Date(p.endDate) : null;
+        const pActualStart = (p.actualStart || p.startDate || '').slice(0, 10);
+        const pActualEnd = (p.actualEnd || p.endDate || pActualStart || '').slice(0, 10);
 
-        if (start && pEnd && pEnd < start) return false;
-        if (end && pStart && pStart > end) return false;
+        if (projectStartDate && pActualEnd && pActualEnd < projectStartDate) return false;
+        if (projectEndDate && pActualStart && pActualStart > projectEndDate) return false;
       }
       return true;
     });

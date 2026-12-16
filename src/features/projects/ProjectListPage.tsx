@@ -34,9 +34,9 @@ export function ProjectListPage() {
   const { data: companies = [] } = useGetCompanies();
   const { data: rawDepartments = [] } = useGetDepartments(selectedCompany || undefined);
   const { data: usersRes } = useGetUsers({ perPage: 100 });
-  const users = usersRes?.data || [];
+  const users = useMemo(() => usersRes?.data ?? [], [usersRes?.data]);
   const { data: masterAppData } = useGetMasterApplications({ perPage: 1000, sort: 'name' });
-  const masterApplications = masterAppData?.data || [];
+  const masterApplications = useMemo(() => masterAppData?.data ?? [], [masterAppData?.data]);
 
   // Departments strictly based on selectedCompany
   const departments = selectedCompany
@@ -105,15 +105,15 @@ export function ProjectListPage() {
     ];
   }, [masterApplications]);
 
-  const projects = data?.data || [];
+  const projects = useMemo(() => data?.data ?? [], [data?.data]);
   const totalItems = data?.meta?.total || 0;
 
   const picInternalFilterOptions = useMemo(() => {
     const names = new Set<string>();
-    users.forEach((u: any) => {
+    users.forEach((u) => {
       if (u.fullName) names.add(u.fullName);
     });
-    projects.forEach((p: any) => {
+    projects.forEach((p) => {
       if (p.picInternal && p.picInternal !== '-') names.add(p.picInternal);
     });
     return Array.from(names).sort().map(name => ({

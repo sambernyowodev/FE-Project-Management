@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Trash2, Ticket, Clock } from 'lucide-react';
 import {
@@ -26,7 +26,7 @@ export function SupportFormPage() {
 
   const { data: ticket, isLoading: isTicketLoading } = useGetSupportTicket(id || '');
   const { data: masterProjectsRes, isLoading: isMasterProjectsLoading } = useGetMasterProjects({ perPage: 1000 });
-  const masterProjects = masterProjectsRes?.data || [];
+  const masterProjects = useMemo(() => masterProjectsRes?.data ?? [], [masterProjectsRes?.data]);
 
   const { data: poData } = useGetPurchaseOrders({ perPage: 100 });
   const purchaseOrders = poData?.data || [];

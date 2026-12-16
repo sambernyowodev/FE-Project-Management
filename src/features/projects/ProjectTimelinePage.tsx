@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   useGetProject,
@@ -54,19 +54,10 @@ export function ProjectTimelinePage() {
 
   // 1. Fetch Projects for Dropdown Selection
   const { data: projectsRes, isLoading: isProjectsListLoading } = useGetProjects();
-  const projects = projectsRes?.data || [];
+  const projects = useMemo(() => projectsRes?.data ?? [], [projectsRes?.data]);
 
-  // Selected Project State
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-
-  // Set initial selected project ID based on route param or first project in list
-  useEffect(() => {
-    if (hasRouteId) {
-      setSelectedProjectId(id || null);
-    } else if (projects.length > 0 && selectedProjectId === null) {
-      setSelectedProjectId(projects[0].id);
-    }
-  }, [id, hasRouteId, projects, selectedProjectId]);
+  // Selected Project State (derived from route param or first project when unset)
+  const selectedProjectId = hasRouteId ? (id ?? null) : (projects[0]?.id ?? null);
 
   // 2. Fetch Details for Selected Project
   const { data: project, isLoading: isProjectLoading } = useGetProject(selectedProjectId || '');

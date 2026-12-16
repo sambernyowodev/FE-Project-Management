@@ -57,13 +57,15 @@ export function Sidebar({ isMobileOpen = false, onCloseMobile }: SidebarProps) {
   const location = useLocation();
   const isMasterRouteActive = location.pathname.startsWith('/master');
   const [isMasterOpen, setIsMasterOpen] = useState(isMasterRouteActive);
+  const [prevMasterRouteActive, setPrevMasterRouteActive] = useState(isMasterRouteActive);
 
-  // Sync open state when path changes to a master route
-  useEffect(() => {
+  // Sync open state when navigating into a master route without a cascading effect
+  if (isMasterRouteActive !== prevMasterRouteActive) {
+    setPrevMasterRouteActive(isMasterRouteActive);
     if (isMasterRouteActive) {
       setIsMasterOpen(true);
     }
-  }, [isMasterRouteActive]);
+  }
 
   const { data: profileRes } = useProfile();
   const profile = profileRes?.data;

@@ -9,18 +9,14 @@ export function Layout() {
   const { isLoading, isError } = useProfile();
   const { logout } = useLogout();
   const location = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const isMobileMenuOpen = mobileMenuPath === location.pathname;
 
   useEffect(() => {
     if (!token || isError) {
       logout();
     }
   }, [token, isError, logout]);
-
-  // Close mobile menu whenever the route changes
-  useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [location.pathname]);
 
   if (!token || isLoading) {
     return (
@@ -34,10 +30,10 @@ export function Layout() {
     <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar
         isMobileOpen={isMobileMenuOpen}
-        onCloseMobile={() => setIsMobileMenuOpen(false)}
+        onCloseMobile={() => setMobileMenuPath(null)}
       />
       <div className="flex-1 flex flex-col md:ml-64 relative min-w-0 w-full">
-        <Topbar onToggleMobileMenu={() => setIsMobileMenuOpen(prev => !prev)} />
+        <Topbar onToggleMobileMenu={() => setMobileMenuPath(prev => (prev === location.pathname ? null : location.pathname))} />
         <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-8 min-w-0">
           <div className="max-w-[1440px] mx-auto w-full">
             <Outlet />

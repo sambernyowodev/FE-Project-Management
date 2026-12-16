@@ -45,7 +45,7 @@ export function calculateParentRollupMetrics(subtasks: ActivityCalculationItem[]
 
   const totalMandays = subtasks.reduce((sum, curr) => sum + Math.round(Number(curr.mandays) || 0), 0);
 
-  let progressPct = 0;
+  let progressPct: number;
   if (totalMandays > 0) {
     const weightedSum = subtasks.reduce((sum, curr) => {
       const pct = Number(curr.progressPct ?? curr.progress_pct ?? 0);

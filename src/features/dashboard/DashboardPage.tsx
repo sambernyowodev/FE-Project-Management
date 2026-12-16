@@ -27,10 +27,10 @@ export function DashboardPage() {
 
   const { data: departments = [] } = useGetDepartments(selectedCompanyId || undefined);
 
-  const projects = projectsRes?.data || [];
-  const tickets = ticketsRes?.data || [];
-  const billings: any[] = Array.isArray(billingsRes) ? billingsRes : (billingsRes as any)?.data || [];
-  const purchaseOrders = posRes?.data || [];
+  const projects = useMemo(() => projectsRes?.data ?? [], [projectsRes?.data]);
+  const tickets = useMemo(() => ticketsRes?.data ?? [], [ticketsRes?.data]);
+  const billings = useMemo(() => billingsRes ?? [], [billingsRes]);
+  const purchaseOrders = useMemo(() => posRes?.data ?? [], [posRes?.data]);
 
   // Get available years from data
   const availableYears = useMemo(() => {

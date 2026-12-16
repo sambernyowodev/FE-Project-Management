@@ -10,7 +10,9 @@ import {
   AlertCircle,
   FileText,
   PieChart,
-  ChevronDown
+  ChevronDown,
+  CheckCircle2,
+  Ticket
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import {
@@ -120,8 +122,10 @@ export function PODetailPage() {
     }
   };
 
-  const pctUsed = po.totalMandays > 0 ? (po.allocatedMandays / po.totalMandays) * 100 : 0;
-  const progressColor = po.remainingMandays < 0 ? 'bg-error' : pctUsed > 90 ? 'bg-warning' : 'bg-success';
+  const usedMandays = po.usedMandays ?? 0;
+  const remainingUsedMandays = po.remainingUsedMandays ?? (po.totalMandays - usedMandays);
+  const pctUsed = po.totalMandays > 0 ? (usedMandays / po.totalMandays) * 100 : 0;
+  const progressColor = remainingUsedMandays < 0 ? 'bg-error' : pctUsed >= 100 ? 'bg-emerald-500' : pctUsed > 85 ? 'bg-warning' : 'bg-primary';
 
   return (
     <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full pb-12">
@@ -166,28 +170,41 @@ export function PODetailPage() {
             <PieChart className="w-6 h-6" />
           </div>
           <div className="w-full">
-            <p className="text-xs text-secondary font-medium">Total Mandays</p>
-            <p className="text-lg font-bold text-on-background">{po.totalMandays}</p>
+            <p className="text-xs text-secondary font-medium">Total Mandays PO</p>
+            <p className="text-lg font-bold text-on-background">{po.totalMandays} md</p>
+            <p className="text-[11px] text-secondary mt-0.5">Allocated (Plan): {po.allocatedMandays ?? 0} md</p>
           </div>
         </div>
 
         <div className="bg-surface-container-lowest border border-outline-variant p-5 rounded-xl shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-secondary/15 rounded-lg text-secondary">
-            <Layers className="w-6 h-6" />
+          <div className="p-3 bg-emerald-500/10 rounded-lg text-emerald-600">
+            <CheckCircle2 className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs text-secondary font-medium">Allocated Mandays</p>
-            <p className="text-lg font-bold text-on-background">{(po as any).allocatedMandays ?? 0}</p>
+            <p className="text-xs text-secondary font-medium">Sudah Dikerjakan</p>
+            <p className="text-lg font-bold text-emerald-600">{usedMandays} md</p>
+            <p className="text-[11px] text-secondary mt-0.5">
+              Project: {po.usedProjectMandays ?? 0} md • Support: {po.usedSupportMandays ?? 0} md
+            </p>
           </div>
         </div>
 
         <div className="bg-surface-container-lowest border border-outline-variant p-5 rounded-xl shadow-sm flex items-center gap-4">
-          <div className={`p-3 rounded-lg ${po.remainingMandays < 0 ? 'bg-error/10 text-error' : 'bg-success/10 text-success'}`}>
+          <div className={`p-3 rounded-lg ${remainingUsedMandays < 0 ? 'bg-error/10 text-error' : remainingUsedMandays > 0 ? 'bg-amber-500/10 text-amber-600' : 'bg-emerald-500/10 text-emerald-600'}`}>
             <AlertCircle className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs text-secondary font-medium">Remaining Mandays</p>
-            <p className={`text-lg font-bold ${po.remainingMandays < 0 ? 'text-error' : 'text-success'}`}>{po.remainingMandays}</p>
+            <p className="text-xs text-secondary font-medium">Sisa (Hutang) Mandays</p>
+            <p className={`text-lg font-bold ${remainingUsedMandays < 0 ? 'text-error' : remainingUsedMandays > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+              {remainingUsedMandays} md
+            </p>
+            <p className="text-[11px] text-secondary mt-0.5">
+              {remainingUsedMandays < 0
+                ? 'Melebihi kuota PO'
+                : remainingUsedMandays === 0
+                  ? 'Kuota PO terpenuhi'
+                  : 'Sisa kuota belum dikerjakan'}
+            </p>
           </div>
         </div>
       </div>
@@ -210,38 +227,101 @@ export function PODetailPage() {
                 <thead>
                   <tr className="border-b border-outline-variant text-secondary font-medium">
                     <th className="py-2.5">Project Name</th>
-                    <th className="py-2.5 text-center">Allocated Mandays</th>
+                    <th className="py-2.5 text-center">Allocated (Plan)</th>
+                    <th className="py-2.5 text-center">Sudah Dikerjakan</th>
+                    <th className="py-2.5 text-center">Sisa / Selisih</th>
+                    <th className="py-2.5 text-center">Progress</th>
                     <th className="py-2.5">Remarks</th>
                     <th className="py-2.5 w-16 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
                   {po.poProjects && po.poProjects.length > 0 ? (
-                    po.poProjects.map((item: any) => (
-                      <tr key={item.id} className="hover:bg-surface-container-low/20 transition-colors">
-                        <td className="py-3">
-                          <Link to={`/projects/${item.projectId}`} className="font-semibold text-primary hover:underline">
-                            {item.project?.project?.name || `Project #${item.projectId}`}
+                    po.poProjects.map((item: any) => {
+                      const diff = Number(item.allocatedMandays || 0) - Number(item.actualMandays || 0);
+                      return (
+                        <tr key={item.id} className="hover:bg-surface-container-low/20 transition-colors">
+                          <td className="py-3">
+                            <Link to={`/projects/${item.projectId}`} className="font-semibold text-primary hover:underline">
+                              {item.project?.project?.name || `Project #${item.projectId}`}
+                            </Link>
+                          </td>
+                          <td className="py-3 text-center font-medium text-secondary">{item.allocatedMandays} md</td>
+                          <td className="py-3 text-center font-semibold text-primary">{item.actualMandays ?? 0} md</td>
+                          <td className={`py-3 text-center font-semibold ${diff < 0 ? 'text-error' : diff > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                            {diff} md
+                          </td>
+                          <td className="py-3 text-center font-mono text-xs text-secondary">{item.progressPct ?? 0}%</td>
+                          <td className="py-3 text-secondary text-xs">{item.remarks || '-'}</td>
+                          <td className="py-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setProjectToRemove({ id: item.projectId, name: item.project?.project?.name || `Project #${item.projectId}` })}
+                              className="p-1.5 hover:bg-error/10 text-secondary hover:text-error rounded transition-colors cursor-pointer"
+                              title="Remove assignment"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-secondary">
+                        No projects assigned to this PO yet. Use the sidebar form to assign a project.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Support Tickets Linked to PO */}
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6 flex flex-col gap-4">
+            <div className="flex justify-between items-center border-b border-outline-variant pb-3">
+              <h2 className="text-lg font-bold text-on-background flex items-center gap-2">
+                <Ticket className="w-5 h-5 text-primary" />
+                <span>Support Tickets Terkait PO</span>
+              </h2>
+              <span className="text-xs text-secondary font-medium">{po.supportTickets?.length || 0} Ticket(s)</span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead>
+                  <tr className="border-b border-outline-variant text-secondary font-medium">
+                    <th className="py-2.5">Ticket Code</th>
+                    <th className="py-2.5">Aplikasi</th>
+                    <th className="py-2.5">Judul Issue</th>
+                    <th className="py-2.5 text-center">Status</th>
+                    <th className="py-2.5 text-right">Mandays Spent</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant">
+                  {po.supportTickets && po.supportTickets.length > 0 ? (
+                    po.supportTickets.map((ticket: any) => (
+                      <tr key={ticket.id} className="hover:bg-surface-container-low/20 transition-colors">
+                        <td className="py-3 font-mono text-xs">
+                          <Link to={`/support/${ticket.id}/timeline`} className="text-primary hover:underline font-semibold">
+                            {ticket.ticketCode}
                           </Link>
                         </td>
-                        <td className="py-3 text-center font-medium">{item.allocatedMandays}</td>
-                        <td className="py-3 text-secondary text-xs">{item.remarks || '-'}</td>
-                        <td className="py-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setProjectToRemove({ id: item.projectId, name: item.project?.project?.name || `Project #${item.projectId}` })}
-                            className="p-1.5 hover:bg-error/10 text-secondary hover:text-error rounded transition-colors cursor-pointer"
-                            title="Remove assignment"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                        <td className="py-3 text-secondary text-xs">{ticket.applicationName || 'Tanpa Aplikasi'}</td>
+                        <td className="py-3 font-medium text-on-background max-w-[240px] truncate" title={ticket.issueTitle}>
+                          {ticket.issueTitle}
+                        </td>
+                        <td className="py-3 text-center text-xs font-semibold text-secondary">{ticket.status}</td>
+                        <td className="py-3 text-right font-semibold text-primary">
+                          {ticket.mandaysSpent} md <span className="text-[11px] font-normal text-secondary">({ticket.hoursSpent} hrs)</span>
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-secondary">
-                        No projects assigned to this PO yet. Use the sidebar form to assign a project.
+                      <td colSpan={5} className="py-8 text-center text-secondary">
+                        Belum ada tiket support yang terhubung ke Purchase Order ini.
                       </td>
                     </tr>
                   )}
@@ -386,8 +466,8 @@ export function PODetailPage() {
               {/* Progress bar */}
               <div className="border-t border-outline-variant pt-3">
                 <div className="flex justify-between text-xs mb-1 font-semibold">
-                  <span className="text-secondary">Mandays Usage</span>
-                  <span className={po.remainingMandays < 0 ? 'text-error' : 'text-on-background'}>{pctUsed.toFixed(1)}%</span>
+                  <span className="text-secondary">Penggunaan Mandays (Actual)</span>
+                  <span className={remainingUsedMandays < 0 ? 'text-error' : 'text-on-background'}>{pctUsed.toFixed(1)}%</span>
                 </div>
                 <div className="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden">
                   <div
@@ -395,6 +475,9 @@ export function PODetailPage() {
                     style={{ width: `${Math.min(100, pctUsed)}%` }}
                   ></div>
                 </div>
+                <p className="text-[11px] text-secondary mt-1.5">
+                  {usedMandays} md dikerjakan dari kuota {po.totalMandays} md (Sisa: {remainingUsedMandays} md)
+                </p>
               </div>
             </div>
           </div>

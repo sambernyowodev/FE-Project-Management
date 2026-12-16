@@ -72,7 +72,7 @@ async function generateUniqueTicketCode(): Promise<string> {
     .order('ticket_code', { ascending: false })
     .limit(100);
 
-  let nextNum = 1;
+  let nextNum: number;
   if (tickets && tickets.length > 0) {
     const numbers = tickets.map(t => {
       const parts = (t.ticket_code || '').split('-');

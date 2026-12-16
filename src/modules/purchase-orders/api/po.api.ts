@@ -1,10 +1,62 @@
 import { supabase } from '@/shared/api/supabase';
 import type { PurchaseOrder } from '../types';
 import { withAuditCreated, withAuditUpdated } from '@/shared/utils/audit';
+import { calculateProjectProgress } from '@/shared/lib/project-calculations';
+
+const PO_SELECT_QUERY = '*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name), project_activities(parent_id, mandays, progress_pct))), support_tickets(id, ticket_code, issue_title, status, hours_spent, mandays_spent, application:master_applications!left(name))';
 
 const mapPO = (p: any): PurchaseOrder => {
   const allocatedMandays = p.po_projects ? p.po_projects.reduce((sum: number, pop: any) => sum + Number(pop.allocated_mandays || 0), 0) : 0;
   const totalMandays = Number(p.total_mandays || 0);
+
+  const poProjects = p.po_projects ? p.po_projects.map((pop: any) => {
+    const activities = pop.projects?.project_activities || [];
+    const rootActivities = activities.filter((a: any) => !a.parent_id);
+    const targetActivities = rootActivities.length > 0 ? rootActivities : activities;
+    const actualMandays = targetActivities.reduce(
+      (sum: number, act: any) => sum + Math.round(Number(act.mandays) || 0),
+      0
+    );
+    const progressPct = calculateProjectProgress(targetActivities);
+
+    return {
+      id: pop.id,
+      poId: pop.po_id,
+      projectId: pop.project_id,
+      allocatedMandays: Number(pop.allocated_mandays || 0),
+      actualMandays,
+      progressPct,
+      remarks: pop.remarks || '',
+      project: pop.projects ? {
+        id: pop.projects.id,
+        name: pop.projects.name,
+        status: pop.projects.status,
+        project: {
+          name: pop.projects.name || pop.projects.application?.name || pop.projects.master_projects?.name || ''
+        }
+      } : undefined
+    };
+  }) : [];
+
+  const supportTickets = (p.support_tickets || []).map((t: any) => {
+    const hoursSpent = Number(t.hours_spent || 0);
+    const mandaysSpent = Number(t.mandays_spent || (hoursSpent / 8));
+    return {
+      id: t.id,
+      ticketCode: t.ticket_code,
+      issueTitle: t.issue_title,
+      status: t.status,
+      hoursSpent,
+      mandaysSpent: Number(mandaysSpent.toFixed(2)),
+      applicationName: t.application?.name || 'Tanpa Aplikasi',
+    };
+  });
+
+  const usedProjectMandays = poProjects.reduce((sum: number, item: any) => sum + Number(item.actualMandays || 0), 0);
+  const usedSupportMandays = Number(supportTickets.reduce((sum: number, item: any) => sum + Number(item.mandaysSpent || 0), 0).toFixed(2));
+  const usedMandays = Number((usedProjectMandays + usedSupportMandays).toFixed(2));
+  const remainingUsedMandays = Number((totalMandays - usedMandays).toFixed(2));
+
   return {
     id: p.id,
     poNumber: p.po_number,
@@ -27,20 +79,12 @@ const mapPO = (p: any): PurchaseOrder => {
     updatedBy: p.updated_by,
     allocatedMandays: allocatedMandays,
     remainingMandays: totalMandays - allocatedMandays,
-    poProjects: p.po_projects ? p.po_projects.map((pop: any) => ({
-      id: pop.id,
-      poId: pop.po_id,
-      projectId: pop.project_id,
-      allocatedMandays: Number(pop.allocated_mandays),
-      remarks: pop.remarks || '',
-      project: pop.projects ? {
-        id: pop.projects.id,
-        name: pop.projects.name,
-        project: {
-          name: pop.projects.name || pop.projects.application?.name || pop.projects.master_projects?.name || ''
-        }
-      } : undefined
-    })) : [],
+    usedMandays,
+    usedProjectMandays,
+    usedSupportMandays,
+    remainingUsedMandays,
+    poProjects,
+    supportTickets,
   } as any;
 };
 
@@ -48,7 +92,7 @@ export const poApi = {
   getPurchaseOrders: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: PurchaseOrder[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
     let query = supabase
       .from('purchase_orders')
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))', { count: 'exact' });
+      .select(PO_SELECT_QUERY, { count: 'exact' });
 
     if (params?.search) {
       query = query.or(`po_name.ilike.%${params.search}%,po_number.ilike.%${params.search}%`);
@@ -117,7 +161,7 @@ export const poApi = {
   getPurchaseOrder: async (id: string): Promise<PurchaseOrder> => {
     const { data, error } = await supabase
       .from('purchase_orders')
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))')
+      .select(PO_SELECT_QUERY)
       .eq('id', id)
       .single();
 
@@ -161,7 +205,7 @@ export const poApi = {
     const { data: newPo, error } = await supabase
       .from('purchase_orders')
       .insert(payload)
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))')
+      .select(PO_SELECT_QUERY)
       .single();
 
     if (error) throw error;
@@ -186,7 +230,7 @@ export const poApi = {
       .from('purchase_orders')
       .update(payload)
       .eq('id', id)
-      .select('*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name)))')
+      .select(PO_SELECT_QUERY)
       .single();
 
     if (error) throw error;

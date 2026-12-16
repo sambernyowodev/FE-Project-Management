@@ -43,12 +43,13 @@ export function formatDate(
       case 'short':
         return new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
       case 'input':
-      case 'iso':
+      case 'iso': {
         // Returns YYYY-MM-DD (safe for database DATE columns and <input type="date">)
         const year = d.getFullYear()
         const month = String(d.getMonth() + 1).padStart(2, '0')
         const day = String(d.getDate()).padStart(2, '0')
         return `${year}-${month}-${day}`
+      }
       case 'time':
         return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d)
       case 'datetime':
@@ -60,17 +61,17 @@ export function formatDate(
       default:
         return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(d)
     }
-  } catch (e) {
+  } catch {
     return (variant === 'input' || variant === 'iso') ? '' : '-'
   }
 }
 
 // Backward compatibility aliases
-export const formatDateShort = (date: any) => formatDate(date, 'short')
-export const formatDateInput = (date: any) => formatDate(date, 'input')
-export const toISODateString = (date: any) => formatDate(date, 'iso')
-export const formatTime = (date: any) => formatDate(date, 'time')
-export const formatDateTime = (date: any) => formatDate(date, 'datetime')
+export const formatDateShort = (date: Date | string | undefined | null) => formatDate(date, 'short')
+export const formatDateInput = (date: Date | string | undefined | null) => formatDate(date, 'input')
+export const toISODateString = (date: Date | string | undefined | null) => formatDate(date, 'iso')
+export const formatTime = (date: Date | string | undefined | null) => formatDate(date, 'time')
+export const formatDateTime = (date: Date | string | undefined | null) => formatDate(date, 'datetime')
 
 export function formatNumber(value: number): string {
   return new Intl.NumberFormat('id-ID').format(value)

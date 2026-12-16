@@ -254,17 +254,23 @@ export function generateTimelineExcelTemplate(
 
   // 4. Export File
   const rawProjectName = project.name || project.projectCode || 'Project';
-  const cleanProjectName = rawProjectName
-    .replace(/[\\/:*?"<>|]/g, '')
-    .replace(/[\x00-\x1f]/g, '')
-    .trim()
-    .replace(/\s+/g, '_')
-    .replace(/_+/g, '_');
+  const cleanProjectName = sanitizeExcelFileName(rawProjectName);
 
   const dateStr = new Date().toISOString().split('T')[0];
   const fileName = `Timeline_${cleanProjectName}_${dateStr}.xlsx`;
 
   XLSX.writeFile(workbook, fileName);
+}
+
+function sanitizeExcelFileName(rawName: string): string {
+  const withoutControlChars = Array.from(rawName)
+    .filter((ch) => ch.charCodeAt(0) >= 0x20)
+    .join('');
+  return withoutControlChars
+    .replace(/[\\/:*?"<>|]/g, '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_');
 }
 
 export interface ParseExcelResult {
@@ -1172,12 +1178,7 @@ export function exportTimelineGanttToExcel(
 
   // 6. Download File
   const rawProjectName = project.name || project.projectCode || 'Project';
-  const cleanProjectName = rawProjectName
-    .replace(/[\\/:*?"<>|]/g, '')
-    .replace(/[\x00-\x1f]/g, '')
-    .trim()
-    .replace(/\s+/g, '_')
-    .replace(/_+/g, '_');
+  const cleanProjectName = sanitizeExcelFileName(rawProjectName);
 
   const dateStr = new Date().toISOString().split('T')[0];
   const fileName = `Timeline_${cleanProjectName}_${dateStr}.xlsx`;

@@ -74,7 +74,7 @@ export const projectsApi = {
         if (filters.poId) {
           selectQuery = PROJECT_SELECT_QUERY_INNER_PO;
         }
-      } catch (e) {
+      } catch {
         // fallback to default query
       }
     }

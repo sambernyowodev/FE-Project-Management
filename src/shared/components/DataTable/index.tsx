@@ -95,11 +95,6 @@ export default function DataTable<T>({
   onRowSelectionChange,
   hideFilter = false,
   onRefresh,
-  onEdit: _onEdit,
-  onDelete: _onDelete,
-  onView: _onView,
-  onPerPageChange: _onPerPageChange,
-  customActions: _customActions,
 }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState('')
   const [showFilters, setShowFilters] = useState(defaultShowFilters)
@@ -637,7 +632,7 @@ export default function DataTable<T>({
                 const pages = []
                 const maxVisible = 5
                 let startPage = Math.max(1, currentPage - 2)
-                let endPage = Math.min(totalPages, startPage + maxVisible - 1)
+                const endPage = Math.min(totalPages, startPage + maxVisible - 1)
 
                 if (endPage - startPage < maxVisible - 1) {
                   startPage = Math.max(1, endPage - maxVisible + 1)
