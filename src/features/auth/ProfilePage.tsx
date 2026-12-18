@@ -11,6 +11,8 @@ import {
   KeyRound
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { PageHeader } from '@/shared/components/common/PageHeader';
+import { LoadingState } from '@/shared/components/common/EmptyState';
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -33,12 +35,7 @@ export function ProfilePage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
-        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-secondary text-sm font-medium">Memuat profil pengguna...</p>
-      </div>
-    );
+    return <LoadingState message="Loading user profile..." className="min-h-[400px]" />;
   }
 
   if (error || !profile) {
@@ -50,35 +47,30 @@ export function ProfilePage() {
           </svg>
         </div>
         <div className="text-center">
-          <h3 className="text-lg font-bold text-on-background">Gagal Memuat Profil</h3>
-          <p className="text-secondary text-sm mt-1">{error?.message || 'Terjadi kesalahan saat mengambil data profil.'}</p>
+          <h3 className="text-lg font-bold text-on-background">Failed to Load Profile</h3>
+          <p className="text-secondary text-sm mt-1">{error?.message || 'An error occurred while fetching profile data.'}</p>
         </div>
         <button
+          type="button"
           onClick={handleBack}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-xl font-semibold hover:bg-primary-container transition-colors shadow-sm cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold hover:bg-primary/90 transition-colors shadow-sm cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Kembali</span>
+          <span>Back</span>
         </button>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6 max-w-4xl mx-auto">
-      {/* Header Navigation */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={handleBack}
-          className="p-2 border border-outline-variant rounded-xl bg-surface-container-lowest hover:bg-surface-container-low transition-colors text-on-surface-variant cursor-pointer shadow-sm"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-on-background">Profil Saya</h1>
-          <p className="text-secondary text-xs md:text-sm">Kelola informasi akun Anda dan pengaturan keamanan.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 max-w-4xl mx-auto w-full pb-12">
+      <PageHeader
+        title="My Profile"
+        description="Manage your account information and security settings."
+        icon={User}
+        backTo="/"
+        backLabel="Back to Dashboard"
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Profile Card Summary */}

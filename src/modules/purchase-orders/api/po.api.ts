@@ -340,14 +340,7 @@ export const poApi = {
   },
 
   assignPOMember: async (data: { poId: string; projectMemberId: string; roleId: string; actualMandays?: number; actualHours?: number }): Promise<any> => {
-    const { data: rateData } = await supabase
-      .from('role_rates')
-      .select('rate_per_manday_project')
-      .eq('role_id', data.roleId)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    const ratePerManday = rateData ? Number(rateData.rate_per_manday_project) : 0;
+    const ratePerManday = 0;
     const actualMandays = data.actualMandays || 0;
     const actualHours = data.actualHours || (actualMandays * 8);
     const totalCost = actualMandays * ratePerManday;

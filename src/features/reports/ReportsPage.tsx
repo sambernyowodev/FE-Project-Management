@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useReportData } from './hooks/useReportData';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import {
   FileSpreadsheet,
   Users,
@@ -763,39 +764,42 @@ export function ReportsPage() {
   return (
     <div className="flex flex-col gap-6 w-full pb-12">
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-on-background mb-1">Project & Support Reports</h1>
-        <p className="text-secondary text-sm">Rekapitulasi dan analisis mandays tim secara detail maupun keseluruhan.</p>
-      </div>
+      <PageHeader
+        title="Project & Support Reports"
+        description="Detailed and overall team mandays recap and analytics."
+        icon={FileSpreadsheet}
+      />
 
       {/* Main Tabs */}
       <div className="flex border-b border-outline-variant">
         <button
+          type="button"
           onClick={() => setActiveTab('project')}
-          className={`px-6 py-3 text-sm font-bold border-b-2 cursor-pointer transition-all flex items-center gap-2 ${activeTab === 'project'
+          className={`px-6 py-3 text-xs font-bold uppercase tracking-wider border-b-2 cursor-pointer transition-all flex items-center gap-2 ${activeTab === 'project'
               ? 'border-primary text-primary'
               : 'border-transparent text-secondary hover:text-on-background'
             }`}
         >
           <Briefcase className="w-4 h-4" />
-          <span>Laporan Project</span>
+          <span>Project Reports</span>
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('support')}
-          className={`px-6 py-3 text-sm font-bold border-b-2 cursor-pointer transition-all flex items-center gap-2 ${activeTab === 'support'
+          className={`px-6 py-3 text-xs font-bold uppercase tracking-wider border-b-2 cursor-pointer transition-all flex items-center gap-2 ${activeTab === 'support'
               ? 'border-primary text-primary'
               : 'border-transparent text-secondary hover:text-on-background'
             }`}
         >
           <Layers className="w-4 h-4" />
-          <span>Laporan Support Ticket</span>
+          <span>Support Ticket Reports</span>
         </button>
       </div>
 
       {isLoadingList ? (
         <div className="flex items-center justify-center min-h-[300px]">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          <span className="ml-3 text-secondary text-sm">Memuat data...</span>
+          <span className="ml-3 text-secondary text-xs font-semibold">Loading report data...</span>
         </div>
       ) : (
         <>
@@ -1177,7 +1181,7 @@ export function ReportsPage() {
                             </div>
                           </div>
                           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
-                            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
+                            <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                               <Clock className="w-5 h-5" />
                             </div>
                             <div>
@@ -1490,7 +1494,7 @@ export function ReportsPage() {
                     <>
                       {/* Metric Card */}
                       <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4 max-w-md">
-                        <div className="p-3 rounded-xl bg-amber-50 text-amber-600 border border-amber-200">
+                        <div className="p-3 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
                           <Layers className="w-5 h-5" />
                         </div>
                         <div>
@@ -1632,7 +1636,7 @@ export function ReportsPage() {
                             </div>
                           </div>
                           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
-                            <div className="p-3 rounded-xl bg-slate-100 text-slate-600 border border-slate-200">
+                            <div className="p-3 rounded-xl bg-surface-container-high text-secondary border border-outline-variant">
                               <Clock className="w-5 h-5" />
                             </div>
                             <div>
@@ -1641,7 +1645,7 @@ export function ReportsPage() {
                             </div>
                           </div>
                           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 shadow-sm flex items-center gap-4">
-                            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
+                            <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                               <Clock className="w-5 h-5" />
                             </div>
                             <div>

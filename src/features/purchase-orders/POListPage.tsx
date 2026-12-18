@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Edit, Trash2 } from 'lucide-react';
+import { Eye, Edit, Trash2, Receipt } from 'lucide-react';
 import { useGetPurchaseOrders, useDeletePurchaseOrder } from '@/modules/purchase-orders/hooks/usePurchaseOrders';
 import { useGetCompanies } from '@/modules/master/companies/hooks/useCompanies';
 import { useGetDepartments } from '@/modules/master/departments/hooks/useDepartments';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import type { PurchaseOrder } from '@/modules/purchase-orders/types';
 import type { SortingState, ColumnFiltersState } from '@tanstack/react-table';
 
@@ -119,12 +120,12 @@ export function POListPage() {
     },
     {
       id: 'usedMandays',
-      header: 'Sudah Dikerjakan',
+      header: 'Used Mandays',
       accessorKey: 'usedMandays',
       meta: { filterType: 'number' },
       cell: ({ row }) => (
         <div className="flex flex-col">
-          <span className="font-semibold text-primary">{row.original.usedMandays || 0} md</span>
+          <span className="font-bold text-primary">{row.original.usedMandays || 0} md</span>
           {(row.original.usedSupportMandays || 0) > 0 && (
             <span className="text-[10px] text-secondary">
               Prj: {row.original.usedProjectMandays || 0} • Sup: {row.original.usedSupportMandays || 0}
@@ -135,16 +136,16 @@ export function POListPage() {
     },
     {
       id: 'remainingUsedMandays',
-      header: 'Sisa (Hutang) Mandays',
+      header: 'Remaining (Owed)',
       accessorKey: 'remainingUsedMandays',
       meta: { filterType: 'number' },
       cell: ({ row }) => {
         const val = row.original.remainingUsedMandays ?? 0;
         const color = val < 0
-          ? 'text-error font-semibold'
+          ? 'text-error font-bold'
           : val > 0
-            ? 'text-amber-600 dark:text-amber-400 font-semibold'
-            : 'text-emerald-600 dark:text-emerald-400 font-semibold';
+            ? 'text-amber-600 dark:text-amber-400 font-bold'
+            : 'text-emerald-600 dark:text-emerald-400 font-bold';
         return <span className={color}>{val} md</span>;
       },
     },
@@ -154,35 +155,38 @@ export function POListPage() {
       accessorKey: 'totalAmount',
       meta: { className: 'text-right', filterType: 'number' },
       cell: ({ row }) => (
-        <span className="font-medium text-on-background">{formatCurrency(row.original.totalAmount || 0)}</span>
+        <span className="font-semibold text-on-background">{formatCurrency(row.original.totalAmount || 0)}</span>
       ),
     },
     {
       id: 'actions',
       header: 'Actions',
-      meta: { className: 'text-center w-28' },
+      meta: { className: 'text-right w-28' },
       cell: ({ row }) => (
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center justify-end gap-1.5">
           <button
+            type="button"
             onClick={() => navigate(`/purchase-orders/${row.original.id}`)}
-            className="p-1.5 text-secondary hover:text-primary transition-colors cursor-pointer rounded hover:bg-surface-container-high"
-            title="Detail"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low text-primary transition-all cursor-pointer rounded-lg shadow-2xs"
+            title="View Detail"
           >
-            <Eye className="w-4 h-4" />
+            <Eye className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => navigate(`/purchase-orders/${row.original.id}/edit`)}
-            className="p-1.5 text-secondary hover:text-primary transition-colors cursor-pointer rounded hover:bg-surface-container-high"
-            title="Edit"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low text-secondary hover:text-primary transition-all cursor-pointer rounded-lg shadow-2xs"
+            title="Edit PO"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setDeletingPo({ id: row.original.id, name: row.original.poName })}
-            className="p-1.5 text-secondary hover:text-error transition-colors cursor-pointer rounded hover:bg-error/10"
-            title="Delete"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 text-error transition-all cursor-pointer rounded-lg shadow-2xs"
+            title="Delete PO"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),
@@ -190,19 +194,18 @@ export function POListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-on-background mb-1">Purchase Orders</h1>
-          <p className="text-secondary text-sm">Manage client POs, assign projects, and track budgets.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Purchase Orders"
+        description="Manage client POs, assign projects & support tickets, and track mandays balance."
+        icon={Receipt}
+      />
 
       <DataTable
         data={pos}
         columns={columns}
         isLoading={isLoading}
-        searchPlaceholder="Search POs..."
+        searchPlaceholder="Search purchase orders..."
         totalItems={totalItems}
         currentPage={currentPage}
         onPageChange={setCurrentPage}
@@ -213,6 +216,8 @@ export function POListPage() {
         onAdd={() => navigate('/purchase-orders/new')}
         addLabel="Create PO"
         exportFilename="purchase-orders-list"
+        emptyTitle="No Purchase Orders Found"
+        emptyDescription="Try adjusting your search keywords or column filters."
       />
 
       {/* Confirm Dialog for Delete PO */}
@@ -220,10 +225,10 @@ export function POListPage() {
         isOpen={Boolean(deletingPo)}
         onClose={() => setDeletingPo(null)}
         onConfirm={handleConfirmDelete}
-        title="Hapus Purchase Order?"
-        message={`Apakah Anda yakin ingin menghapus PO "${deletingPo?.name || ''}"? Tindakan ini tidak dapat dibatalkan.`}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
+        title="Delete Purchase Order?"
+        message={`Are you sure you want to delete PO "${deletingPo?.name || ''}"? This action cannot be undone.`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

@@ -15,6 +15,7 @@ import {
 } from '@/modules/master/holidays/hooks/useHolidays';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import { HolidayModalForm } from './components/HolidayModalForm';
 import { formatDate } from '@/shared/lib/formatter';
 import type { Holiday, CreateHolidayInput } from '@/modules/master/holidays/types';
@@ -164,59 +165,46 @@ export function HolidayListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6 p-6 max-w-7xl mx-auto pb-12">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-red-500/10 text-red-600 border border-red-500/20">
-              <CalendarDays className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-black text-on-background tracking-tight">
-                Master Data Hari Libur
-              </h1>
-              <p className="text-xs text-secondary mt-0.5">
-                Kelola data hari libur per tahun untuk validasi timeline dan kalkulasi mandays akurat.
-              </p>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="National Holidays"
+        description="Manage yearly national holidays for accurate timeline validation and mandays calculation."
+        icon={CalendarDays}
+        actions={
+          <div className="flex items-center gap-2">
+            <label htmlFor="yearFilterSelect" className="text-xs font-bold text-secondary uppercase tracking-wider">
+              Year:
+            </label>
+            <div className="relative min-w-[130px]">
+              <select
+                id="yearFilterSelect"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                className="w-full pl-3.5 pr-8 py-2 bg-surface border border-outline-variant rounded-lg text-xs font-bold text-on-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-sm appearance-none"
+              >
+                {availableYears.map(year => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-secondary absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
-        </div>
-
-        {/* Year Selector Dropdown */}
-        <div className="flex items-center gap-2.5 self-start md:self-auto">
-          <label htmlFor="yearFilterSelect" className="text-xs font-bold text-secondary uppercase tracking-wider">
-            Filter Tahun:
-          </label>
-          <div className="relative min-w-[140px]">
-            <select
-              id="yearFilterSelect"
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="w-full pl-3.5 pr-9 py-2 bg-surface-container-low border border-outline-variant/60 rounded-xl text-xs font-bold text-on-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-xs appearance-none"
-            >
-              {availableYears.map(year => (
-                <option key={year} value={year}>
-                  Tahun {year}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Info Banner */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-red-500/10 via-surface-container-low to-surface-container-lowest border border-red-500/20 flex items-center gap-3">
-        <div className="p-2 rounded-xl bg-red-500/15 text-red-600 shrink-0">
+      <div className="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant shadow-sm flex items-center gap-3">
+        <div className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 shrink-0">
           <Info className="w-5 h-5" />
         </div>
         <div>
           <h4 className="text-sm font-bold text-on-background">
-            Tahun {selectedYear}: Total {holidays.length} Hari Libur Terdaftar
+            Year {selectedYear}: {holidays.length} Registered Holidays
           </h4>
           <p className="text-xs text-secondary mt-0.5">
-            Semua tanggal libur di atas diambil langsung dari database master holiday dan otomatis dikecualikan dari perhitungan Mandays serta ditandai merah pada Timeline Gantt Chart.
+            All listed dates are automatically excluded from working mandays calculations and highlighted on the Project Gantt Chart.
           </p>
         </div>
       </div>
@@ -226,11 +214,13 @@ export function HolidayListPage() {
         data={holidays}
         columns={columns}
         isLoading={isLoading}
-        searchPlaceholder="Cari hari libur (misal: Idul Fitri, Nyepi, Natal)..."
+        searchPlaceholder="Search holidays by name or date..."
         onAdd={handleOpenAdd}
-        addLabel="Tambah Hari Libur"
+        addLabel="Add Holiday"
         onRefresh={refetch}
-        exportFilename={`master-hari-libur-${selectedYear}`}
+        exportFilename={`holidays-${selectedYear}`}
+        emptyTitle="No Holidays Found"
+        emptyDescription={`No national holidays registered for ${selectedYear}.`}
       />
 
       {/* Modal Form */}
@@ -251,10 +241,10 @@ export function HolidayListPage() {
         isOpen={Boolean(deletingHoliday)}
         onClose={() => setDeletingHoliday(null)}
         onConfirm={handleConfirmDelete}
-        title="Hapus Hari Libur?"
-        message={`Apakah Anda yakin ingin menghapus hari libur "${deletingHoliday?.name || ''}" (${deletingHoliday?.holidayDate || ''})?`}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
+        title="Delete Holiday?"
+        message={`Are you sure you want to delete holiday "${deletingHoliday?.name || ''}" (${deletingHoliday?.holidayDate || ''})?`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

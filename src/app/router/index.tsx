@@ -12,11 +12,7 @@ import { PODetailPage } from '@/features/purchase-orders/PODetailPage';
 import { SupportListPage } from '@/features/support/SupportListPage';
 import { SupportFormPage } from '@/features/support/SupportFormPage';
 import { SupportTimelinePage } from '@/features/support/SupportTimelinePage';
-import { BillingHubPage } from '@/features/billing/BillingHubPage';
-import { BillingFormPage } from '@/features/billing/BillingFormPage';
 import { ReportsPage } from '@/features/reports/ReportsPage';
-import { RoleRateListPage } from '@/features/master/role-rates/RoleRateListPage';
-import { RoleRateFormPage } from '@/features/master/role-rates/RoleRateFormPage';
 import { MemberListPage } from '@/features/master/members/MemberListPage';
 import { MemberFormPage } from '@/features/master/members/MemberFormPage';
 import { MasterApplicationListPage } from '@/features/master/applications/MasterApplicationListPage';
@@ -177,18 +173,6 @@ export const router = createBrowserRouter([
             element: <RoleFormPage />
           },
           {
-            path: 'role-rates',
-            element: <RoleRateListPage />
-          },
-          {
-            path: 'role-rates/new',
-            element: <RoleRateFormPage />
-          },
-          {
-            path: 'role-rates/:id',
-            element: <RoleRateFormPage />
-          },
-          {
             path: 'members',
             element: <MemberListPage />
           },
@@ -205,14 +189,6 @@ export const router = createBrowserRouter([
             element: <HolidayListPage />
           }
         ]
-      },
-      {
-        path: 'billing',
-        element: <BillingHubPage />
-      },
-      {
-        path: 'billing/new',
-        element: <BillingFormPage />
       },
       {
         path: 'reports',

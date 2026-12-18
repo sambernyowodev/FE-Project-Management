@@ -99,154 +99,6 @@ export type Database = {
         }
         Relationships: []
       }
-      billing_details: {
-        Row: {
-          billing_id: string
-          created_at: string
-          created_by: string | null
-          deleted_at: string | null
-          id: string
-          mandays: number
-          project_id: string | null
-          rate_per_manday: number
-          role_id: string
-          subtotal: number
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          billing_id: string
-          created_at?: string
-          created_by?: string | null
-          deleted_at?: string | null
-          id?: string
-          mandays?: number
-          project_id?: string | null
-          rate_per_manday?: number
-          role_id: string
-          subtotal?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          billing_id?: string
-          created_at?: string
-          created_by?: string | null
-          deleted_at?: string | null
-          id?: string
-          mandays?: number
-          project_id?: string | null
-          rate_per_manday?: number
-          role_id?: string
-          subtotal?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "billing_details_billing_id_fkey"
-            columns: ["billing_id"]
-            isOneToOne: false
-            referencedRelation: "billings"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "billing_details_project_id_fkey"
-            columns: ["project_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "billing_details_role_id_fkey"
-            columns: ["role_id"]
-            isOneToOne: false
-            referencedRelation: "roles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      billing_projects: {
-        Row: {
-          billing_id: string
-          project_id: string
-        }
-        Insert: {
-          billing_id: string
-          project_id: string
-        }
-        Update: {
-          billing_id?: string
-          project_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "billing_projects_billing_id_fkey"
-            columns: ["billing_id"]
-            isOneToOne: false
-            referencedRelation: "billings"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "billing_projects_project_id_fkey"
-            columns: ["project_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      billings: {
-        Row: {
-          billing_number: string
-          billing_period_end: string
-          billing_period_start: string
-          billing_type: string
-          created_at: string
-          created_by: string | null
-          deleted_at: string | null
-          id: string
-          remarks: string | null
-          status: Database["public"]["Enums"]
-          total_amount: number
-          total_mandays: number
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          billing_number: string
-          billing_period_end: string
-          billing_period_start: string
-          billing_type?: string
-          created_at?: string
-          created_by?: string | null
-          deleted_at?: string | null
-          id?: string
-          remarks?: string | null
-          status?: Database["public"]["Enums"]
-          total_amount?: number
-          total_mandays?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          billing_number?: string
-          billing_period_end?: string
-          billing_period_start?: string
-          billing_type?: string
-          created_at?: string
-          created_by?: string | null
-          deleted_at?: string | null
-          id?: string
-          remarks?: string | null
-          status?: Database["public"]["Enums"]
-          total_amount?: number
-          total_mandays?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
       master_applications: {
         Row: {
           application_code?: string | null
@@ -841,56 +693,6 @@ export type Database = {
         }
         Relationships: []
       }
-      role_rates: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          currency: string
-          deleted_at: string | null
-          id: string
-          is_active: boolean
-          rate_per_manday_project: number
-          rate_per_manday_support: number
-          role_id: string
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          currency?: string
-          deleted_at?: string | null
-          id?: string
-          is_active?: boolean
-          rate_per_manday_project?: number
-          rate_per_manday_support?: number
-          role_id: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          currency?: string
-          deleted_at?: string | null
-          id?: string
-          is_active?: boolean
-          rate_per_manday_project?: number
-          rate_per_manday_support?: number
-          role_id?: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "role_rates_role_id_fkey"
-            columns: ["role_id"]
-            isOneToOne: false
-            referencedRelation: "roles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       roles: {
         Row: {
           code: string
@@ -1273,8 +1075,6 @@ export const Constants = {
   },
   public: {
     Enums: {
-      billing_status: ["DRAFT", "FINALIZED", "CANCELLED"],
-      invoice_status: ["DRAFT", "SENT", "PAID", "OVERDUE", "CANCELLED"],
       project_phase: [
         "FCAB",
         "REQUIREMENT",
@@ -1360,10 +1160,6 @@ export interface components {
     CreateRoleDto: CamelCaseKeys<Database['public']['Tables']['roles']['Insert']>;
     UpdateRoleDto: CamelCaseKeys<Database['public']['Tables']['roles']['Update']>;
 
-    RoleRateResponseDto: CamelCaseKeys<Database['public']['Tables']['role_rates']['Row']>;
-    CreateRoleRateDto: CamelCaseKeys<Database['public']['Tables']['role_rates']['Insert']>;
-    UpdateRoleRateDto: CamelCaseKeys<Database['public']['Tables']['role_rates']['Update']>;
-
     MasterApplicationResponseDto: CamelCaseKeys<Database['public']['Tables']['master_applications']['Row']>;
     CreateMasterApplicationDto: Omit<CamelCaseKeys<Database['public']['Tables']['master_applications']['Insert']>, 'applicationCode'> & { applicationCode?: string };
     UpdateMasterApplicationDto: CamelCaseKeys<Database['public']['Tables']['master_applications']['Update']>;
@@ -1390,16 +1186,6 @@ export interface components {
     SupportTicketAssigneeResponseDto: CamelCaseKeys<Database['public']['Tables']['support_ticket_assignees']['Row']>;
     CreateSupportTicketAssigneeDto: CamelCaseKeys<Database['public']['Tables']['support_ticket_assignees']['Insert']> & { userId?: string };
     UpdateSupportTicketAssigneeDto: CamelCaseKeys<Database['public']['Tables']['support_ticket_assignees']['Update']>;
-
-    BillingResponseDto: CamelCaseKeys<Database['public']['Tables']['billings']['Row']>;
-    GenerateBillingDto: {
-      billingType: 'PROJECT' | 'SUPPORT';
-      projectIds?: string[];
-      supportTicketIds?: string[];
-      startDate: string;
-      endDate: string;
-      remarks?: string;
-    };
 
     AuthResponseDto: {
       user: CamelCaseKeys<Database['public']['Tables']['members']['Row']>;

@@ -4,6 +4,7 @@ import { Edit, Trash2, Network } from 'lucide-react';
 import { useGetDepartments, useDeleteDepartment } from '@/modules/master/departments/hooks/useDepartments';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import type { Department } from '@/modules/master/departments/types';
 
 export function DepartmentListPage() {
@@ -82,34 +83,34 @@ export function DepartmentListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-on-background mb-1">Master Data Department</h1>
-          <p className="text-secondary text-sm">Kelola data department/divisi di dalam masing-masing company.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Departments"
+        description="Manage departments and divisions under each company."
+        icon={Network}
+      />
 
       <DataTable
         data={departments}
         columns={columns}
         isLoading={isLoading}
-        searchPlaceholder="Cari department berdasarkan nama, company, atau deskripsi..."
+        searchPlaceholder="Search department by name, company, or description..."
         onAdd={() => navigate('/master/departments/new')}
-        addLabel="Tambah Department"
+        addLabel="Add Department"
         onRefresh={refetch}
         exportFilename="departments-list"
+        emptyTitle="No Departments Found"
+        emptyDescription="Try adjusting your search keywords or add a new department."
       />
 
-      {/* Confirm Dialog for Delete Department */}
       <ConfirmDialog
         isOpen={Boolean(deletingDept)}
         onClose={() => setDeletingDept(null)}
         onConfirm={handleConfirmDelete}
-        title="Hapus Department?"
-        message={`Apakah Anda yakin ingin menghapus department "${deletingDept?.name || ''}"?`}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
+        title="Delete Department?"
+        message={`Are you sure you want to delete department "${deletingDept?.name || ''}"?`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

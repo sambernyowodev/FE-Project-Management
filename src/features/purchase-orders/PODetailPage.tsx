@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  ArrowLeft,
   Trash2,
   Calendar,
   Layers,
@@ -12,7 +11,8 @@ import {
   PieChart,
   ChevronDown,
   CheckCircle2,
-  Ticket
+  Ticket,
+  Receipt
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import {
@@ -23,6 +23,9 @@ import {
 } from '@/modules/purchase-orders/hooks/usePurchaseOrders';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
 import { AuditInfo } from '@/shared/components/common/AuditInfo';
+import { PageHeader } from '@/shared/components/common/PageHeader';
+import { StatCard } from '@/shared/components/common/StatCard';
+import { LoadingState } from '@/shared/components/common/EmptyState';
 
 export function PODetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -53,12 +56,7 @@ export function PODetailPage() {
   }, []);
 
   if (isPoLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-        <span className="ml-3 text-secondary">Loading PO details...</span>
-      </div>
-    );
+    return <LoadingState message="Loading PO details..." className="min-h-[400px]" />;
   }
 
   if (!po) {
@@ -129,84 +127,66 @@ export function PODetailPage() {
 
   return (
     <div className="flex flex-col gap-6 max-w-6xl mx-auto w-full pb-12">
-      {/* Header */}
-      <div className="flex items-center gap-4 border-b border-outline-variant pb-6">
-        <button
-          type="button"
-          onClick={() => navigate('/purchase-orders')}
-          className="p-2 hover:bg-surface-container-low rounded-full transition-colors cursor-pointer text-secondary"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div>
-          <span className="font-mono text-xs px-2 py-1 bg-surface-container-high rounded text-secondary border border-outline-variant">{po.poNumber}</span>
-          <h1 className="text-3xl font-bold text-on-background mt-1 mb-1">{po.poName}</h1>
-          <p className="text-secondary text-sm flex items-center gap-2 mt-1">
-            <span>Company: <span className="font-semibold text-on-background">{po.company?.name || po.customer || '-'}</span></span>
-            {po.department?.name && (
-              <>
-                <span>•</span>
-                <span>Department: <span className="font-semibold text-on-background">{po.department.name}</span></span>
-              </>
-            )}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={po.poName}
+        description={`Company: ${po.company?.name || po.customer || '-'}${po.department?.name ? ` • Department: ${po.department.name}` : ''}`}
+        icon={Receipt}
+        backTo="/purchase-orders"
+        backLabel="Back to Purchase Orders"
+        badge={
+          <span className="font-mono text-xs font-bold px-2.5 py-1 bg-surface-container-high rounded-md text-secondary border border-outline-variant">
+            {po.poNumber}
+          </span>
+        }
+      />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-surface-container-lowest border border-outline-variant p-5 rounded-xl shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-primary/10 rounded-lg text-primary">
-            <DollarSign className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-secondary font-medium">Total Value</p>
-            <p className="text-lg font-bold text-on-background">{formatCurrency(po.totalAmount)}</p>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Total Value"
+          value={formatCurrency(po.totalAmount)}
+          icon={DollarSign}
+          tone="primary"
+          variant="surface"
+        />
 
-        <div className="bg-surface-container-lowest border border-outline-variant p-5 rounded-xl shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-primary/10 rounded-lg text-primary">
-            <PieChart className="w-6 h-6" />
-          </div>
-          <div className="w-full">
-            <p className="text-xs text-secondary font-medium">Total Mandays PO</p>
-            <p className="text-lg font-bold text-on-background">{po.totalMandays} md</p>
-            <p className="text-[11px] text-secondary mt-0.5">Allocated (Plan): {po.allocatedMandays ?? 0} md</p>
-          </div>
-        </div>
+        <StatCard
+          label="Total PO Mandays"
+          value={po.totalMandays}
+          unit="md"
+          subtitle={`Allocated (Plan): ${po.allocatedMandays ?? 0} md`}
+          icon={PieChart}
+          tone="blue"
+          variant="surface"
+        />
 
-        <div className="bg-surface-container-lowest border border-outline-variant p-5 rounded-xl shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/10 rounded-lg text-emerald-600">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-secondary font-medium">Sudah Dikerjakan</p>
-            <p className="text-lg font-bold text-emerald-600">{usedMandays} md</p>
-            <p className="text-[11px] text-secondary mt-0.5">
-              Project: {po.usedProjectMandays ?? 0} md • Support: {po.usedSupportMandays ?? 0} md
-            </p>
-          </div>
-        </div>
+        <StatCard
+          label="Used Mandays"
+          value={usedMandays}
+          unit="md"
+          subtitle={`Project: ${po.usedProjectMandays ?? 0} md • Support: ${po.usedSupportMandays ?? 0} md`}
+          icon={CheckCircle2}
+          tone="emerald"
+          variant="surface"
+          accentStrip="right"
+        />
 
-        <div className="bg-surface-container-lowest border border-outline-variant p-5 rounded-xl shadow-sm flex items-center gap-4">
-          <div className={`p-3 rounded-lg ${remainingUsedMandays < 0 ? 'bg-error/10 text-error' : remainingUsedMandays > 0 ? 'bg-amber-500/10 text-amber-600' : 'bg-emerald-500/10 text-emerald-600'}`}>
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-secondary font-medium">Sisa (Hutang) Mandays</p>
-            <p className={`text-lg font-bold ${remainingUsedMandays < 0 ? 'text-error' : remainingUsedMandays > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-              {remainingUsedMandays} md
-            </p>
-            <p className="text-[11px] text-secondary mt-0.5">
-              {remainingUsedMandays < 0
-                ? 'Melebihi kuota PO'
-                : remainingUsedMandays === 0
-                  ? 'Kuota PO terpenuhi'
-                  : 'Sisa kuota belum dikerjakan'}
-            </p>
-          </div>
-        </div>
+        <StatCard
+          label="Remaining (Owed)"
+          value={remainingUsedMandays}
+          unit="md"
+          subtitle={
+            remainingUsedMandays < 0
+              ? 'Exceeded PO quota'
+              : remainingUsedMandays === 0
+                ? 'PO quota fulfilled'
+                : 'Remaining unworked quota'
+          }
+          icon={AlertCircle}
+          tone={remainingUsedMandays < 0 ? 'rose' : remainingUsedMandays > 0 ? 'amber' : 'emerald'}
+          variant="surface"
+          accentStrip="right"
+        />
       </div>
 
       {/* Progress & Metadata */}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2, Users } from 'lucide-react';
+import { Edit, Trash2, Users, TicketCheck } from 'lucide-react';
 import {
   useGetSupportTickets,
   useDeleteSupportTicket
@@ -9,6 +9,7 @@ import { useGetPurchaseOrders } from '@/modules/purchase-orders/hooks/usePurchas
 import { useGetMasterProjects } from '@/modules/master/projects/hooks/useMasterProjects';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import type { SupportTicket } from '@/modules/support/types';
 import type { SortingState, ColumnFiltersState } from '@tanstack/react-table';
@@ -45,8 +46,8 @@ export function SupportListPage() {
   }));
 
   const appFilterOptions = [
-    { label: 'All Aplikasi', value: '' },
-    { label: 'Tanpa Aplikasi', value: 'null' },
+    { label: 'All Applications', value: '' },
+    { label: 'No Application', value: 'null' },
     ...masterApps.map(app => ({
       label: app.name,
       value: app.id,
@@ -172,27 +173,30 @@ export function SupportListPage() {
       meta: { className: 'text-right w-32' },
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex justify-end gap-1 items-center">
+        <div className="flex justify-end gap-1.5 items-center">
           <button
+            type="button"
             onClick={() => navigate(`/support/${row.original.id}/timeline`)}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-primary transition-all cursor-pointer"
-            title="Kelola Member"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low rounded-lg text-primary transition-all shadow-2xs cursor-pointer"
+            title="Manage Members"
           >
-            <Users className="w-4 h-4" />
+            <Users className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => navigate(`/support/${row.original.id}`)}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-secondary hover:text-on-background transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low rounded-lg text-secondary hover:text-primary transition-all shadow-2xs cursor-pointer"
             title="Edit Ticket"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setDeletingTicket({ id: row.original.id, code: row.original.ticketCode })}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-error hover:bg-error/5 transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 rounded-lg text-error transition-all shadow-2xs cursor-pointer"
             title="Delete Ticket"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),
@@ -200,17 +204,18 @@ export function SupportListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-3xl font-bold text-on-background mb-1">Support Tickets</h1>
-        <p className="text-secondary text-sm">Manage issues and track support hours.</p>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Support Tickets"
+        description="Manage client issues, assignees, and track support hours."
+        icon={TicketCheck}
+      />
 
       <DataTable
         data={tickets}
         columns={columns}
         isLoading={isLoading}
-        searchPlaceholder="Search tickets..."
+        searchPlaceholder="Search support tickets..."
         onAdd={() => navigate('/support/new')}
         addLabel="New Ticket"
         totalItems={totalItems}
@@ -221,6 +226,8 @@ export function SupportListPage() {
         onFilterChange={handleFilterChange}
         onRefresh={refetch}
         exportFilename="support-tickets-list"
+        emptyTitle="No Support Tickets Found"
+        emptyDescription="Try adjusting your search keywords or column filters."
       />
 
       {/* Confirm Dialog for Delete Ticket */}
@@ -228,10 +235,10 @@ export function SupportListPage() {
         isOpen={Boolean(deletingTicket)}
         onClose={() => setDeletingTicket(null)}
         onConfirm={handleConfirmDelete}
-        title="Hapus Support Ticket?"
-        message={`Apakah Anda yakin ingin menghapus tiket "${deletingTicket?.code || ''}"? Seluruh alokasi jam dan riwayat tiket ini akan dihapus.`}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
+        title="Delete Support Ticket?"
+        message={`Are you sure you want to delete ticket "${deletingTicket?.code || ''}"? All logged hours and history for this ticket will be removed.`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

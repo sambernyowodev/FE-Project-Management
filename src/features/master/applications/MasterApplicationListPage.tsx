@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2 } from 'lucide-react';
+import { Edit, Trash2, AppWindow } from 'lucide-react';
 import { useGetMasterApplications, useDeleteMasterApplication } from '@/modules/master/applications/hooks/useMasterApplications';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import type { MasterApplication } from '@/modules/master/applications/types';
 import type { SortingState, ColumnFiltersState } from '@tanstack/react-table';
 
@@ -115,20 +116,22 @@ export function MasterApplicationListPage() {
       meta: { className: 'text-right w-24' },
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex justify-end gap-1 items-center">
+        <div className="flex justify-end gap-1.5 items-center">
           <button
+            type="button"
             onClick={() => navigate(`/master/applications/${row.original.id}`)}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-primary transition-all cursor-pointer"
-            title="Edit Master Aplikasi"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low rounded-lg text-primary transition-all shadow-2xs cursor-pointer"
+            title="Edit Application"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setDeletingApp({ id: row.original.id, name: row.original.name })}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-error hover:bg-error/5 transition-all cursor-pointer"
-            title="Delete Master Aplikasi"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 rounded-lg text-error transition-all shadow-2xs cursor-pointer"
+            title="Delete Application"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),
@@ -136,21 +139,20 @@ export function MasterApplicationListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-on-background mb-1">Master Aplikasi</h1>
-          <p className="text-secondary text-sm">Kelola katalog master data aplikasi dan sistem perangkat lunak.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Applications"
+        description="Manage software applications and platform master catalog."
+        icon={AppWindow}
+      />
 
       <DataTable
         data={applications}
         columns={columns}
         isLoading={isLoading}
-        searchPlaceholder="Cari master aplikasi berdasarkan nama atau platform..."
+        searchPlaceholder="Search applications by name or platform..."
         onAdd={() => navigate('/master/applications/new')}
-        addLabel="Tambah Aplikasi Baru"
+        addLabel="Add Application"
         totalItems={totalItems}
         currentPage={currentPage}
         onPageChange={setCurrentPage}
@@ -159,14 +161,16 @@ export function MasterApplicationListPage() {
         onFilterChange={handleFilterChange}
         onRefresh={refetch}
         exportFilename="master-applications-list"
+        emptyTitle="No Applications Found"
+        emptyDescription="Try adjusting your search keywords or add a new application."
       />
 
       <ConfirmDialog
         isOpen={Boolean(deletingApp)}
-        title="Hapus Master Aplikasi?"
-        message={`Apakah Anda yakin ingin menghapus master aplikasi "${deletingApp?.name || ''}"? Tindakan ini tidak dapat dibatalkan.`}
-        confirmText="Hapus"
-        cancelText="Batal"
+        title="Delete Application?"
+        message={`Are you sure you want to delete application "${deletingApp?.name || ''}"? This action cannot be undone.`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}

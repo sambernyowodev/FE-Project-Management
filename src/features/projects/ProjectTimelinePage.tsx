@@ -204,7 +204,7 @@ export function ProjectTimelinePage() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <StatusBadge status={project.status || ProjectStatus.PLANNING} />
                 {project.timelineRemark && (
-                  <span className="text-xs px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg font-semibold">
+                  <span className="text-xs px-2.5 py-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 rounded-lg font-semibold">
                     {project.timelineRemark}
                   </span>
                 )}
@@ -261,34 +261,34 @@ export function ProjectTimelinePage() {
                   <span className="text-sm font-bold text-on-background font-mono">{calculatedMetrics.progressPct}%</span>
                 </div>
                 <div className="text-xs text-secondary mt-1 flex justify-between font-medium">
-                  <span>Mandays Rencana: <strong>{Math.round(project.totalMandays || 0)} md</strong></span>
-                  <span>Mandays Actual: <strong>{Math.round(calculatedMetrics.totalInputMandays)} md</strong></span>
+                  <span>Planned Mandays: <strong>{Math.round(project.totalMandays || 0)} md</strong></span>
+                  <span>Actual Mandays: <strong>{Math.round(calculatedMetrics.totalInputMandays)} md</strong></span>
                 </div>
               </div>
 
               {/* Planned Schedule */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-bold text-secondary uppercase tracking-wider">Jadwal Rencana</span>
+                <span className="text-xs font-bold text-secondary uppercase tracking-wider">Planned Schedule</span>
                 <div className="flex items-center gap-2 text-sm font-semibold text-on-background">
                   <Calendar className="w-4 h-4 text-primary shrink-0" />
                   <span>{formatDate(project.startDate, 'short')} - {formatDate(project.endDate, 'short')}</span>
                 </div>
-                <span className="text-[10px] text-secondary font-medium">Jadwal yang disepakati di awal project</span>
+                <span className="text-[10px] text-secondary font-medium">Initial agreed project schedule</span>
               </div>
 
               {/* Actual Schedule */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-bold text-secondary uppercase tracking-wider">Jadwal Realisasi (Actual)</span>
+                <span className="text-xs font-bold text-secondary uppercase tracking-wider">Actual Schedule</span>
                 <div className="flex items-center gap-2 text-sm font-semibold text-on-background">
                   <Calendar className="w-4 h-4 text-primary shrink-0" />
                   <span>{formatDate(calculatedMetrics.actualStart, 'short')} - {formatDate(calculatedMetrics.actualEnd, 'short')}</span>
                 </div>
-                <span className="text-[10px] text-secondary font-medium">Otomatis dari awal & akhir task timeline</span>
+                <span className="text-[10px] text-secondary font-medium">Calculated automatically from timeline tasks</span>
               </div>
 
               {/* Team PIC Allocation */}
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold text-secondary uppercase tracking-wider">PIC Penanggung Jawab</span>
+                <span className="text-xs font-bold text-secondary uppercase tracking-wider">Person in Charge (PIC)</span>
                 <div className="text-xs flex flex-col gap-1 text-on-background font-medium">
                   <div className="flex justify-between">
                     <span className="text-secondary">Client PIC:</span>

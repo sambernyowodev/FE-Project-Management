@@ -43,7 +43,7 @@ export function Topbar({ onToggleMobileMenu }: TopbarProps) {
         <button
           type="button"
           onClick={onToggleMobileMenu}
-          aria-label="Buka Menu"
+          aria-label="Open Menu"
           className="p-2 -ml-1.5 text-secondary hover:text-primary hover:bg-surface-container-high rounded-xl transition-all cursor-pointer"
         >
           <Menu className="w-6 h-6" />
@@ -99,7 +99,7 @@ export function Topbar({ onToggleMobileMenu }: TopbarProps) {
                   className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold text-secondary hover:bg-surface-container-high hover:text-on-background transition-colors mt-1"
                 >
                   <User className="w-4 h-4 text-primary" />
-                  <span>Profil Saya</span>
+                  <span>My Profile</span>
                 </NavLink>
                 <button
                   type="button"

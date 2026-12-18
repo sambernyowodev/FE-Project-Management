@@ -168,7 +168,7 @@ export function SupportTimelinePage() {
             </div>
 
             {totalHoursAssigned > Number(ticket.hoursSpent || 0) && (
-              <div className="flex items-start gap-2 p-2.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs leading-normal">
+              <div className="flex items-start gap-2 p-2.5 bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 rounded-lg text-xs leading-normal">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <p>Jam kerja kumulatif member ({totalHoursAssigned} jam) melebihi alokasi jam tiket ({ticket.hoursSpent} jam).</p>
               </div>
@@ -291,11 +291,11 @@ export function SupportTimelinePage() {
                         {/* Status */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider ${assignee.status === 'DONE'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                             : assignee.status === 'IN PROGRESS'
-                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25'
                               : assignee.status === 'ON HOLD'
-                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
                                 : 'bg-surface text-secondary border-outline-variant'
                             }`}>
                             {assignee.status || 'OPEN'}

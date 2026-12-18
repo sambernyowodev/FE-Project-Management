@@ -3,10 +3,8 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   FolderKanban,
-  FileText,
   Users,
   Shield,
-  Coins,
   ChevronDown,
   ChevronUp,
   ChevronRight,
@@ -32,7 +30,6 @@ const mainNavigation = [
   { name: 'Projects', href: '/projects', icon: FolderKanban },
   { name: 'Support', href: '/support', icon: TicketCheck },
   { name: 'Members Management', href: '/resources', icon: BookUser },
-  { name: 'Billing', href: '/billing', icon: FileText },
   { name: 'Purchase Orders', href: '/purchase-orders', icon: Receipt },
   { name: 'Reports', href: '/reports', icon: FileSpreadsheet },
 ];
@@ -42,9 +39,8 @@ const masterNavigation = [
   { name: 'Department', href: '/master/departments', icon: Network },
   { name: 'Business Owner', href: '/master/business-owners', icon: UserCheck },
   { name: 'Members', href: '/master/members', icon: Users },
-  { name: 'Aplikasi', href: '/master/applications', icon: AppWindow },
+  { name: 'Applications', href: '/master/applications', icon: AppWindow },
   { name: 'Roles', href: '/master/roles', icon: Shield },
-  { name: 'Role Rates', href: '/master/role-rates', icon: Coins },
   { name: 'Holidays', href: '/master/holidays', icon: CalendarDays },
 ];
 
@@ -136,7 +132,7 @@ export function Sidebar({ isMobileOpen = false, onCloseMobile }: SidebarProps) {
             type="button"
             onClick={onCloseMobile}
             className="md:hidden p-1.5 text-secondary hover:text-on-background hover:bg-surface-container-high rounded-lg transition-colors cursor-pointer"
-            aria-label="Tutup Menu"
+            aria-label="Close Menu"
           >
             <X className="w-5 h-5" />
           </button>
@@ -250,7 +246,7 @@ export function Sidebar({ isMobileOpen = false, onCloseMobile }: SidebarProps) {
                     className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-secondary hover:bg-surface-container-high hover:text-on-background transition-colors"
                   >
                     <User className="w-4 h-4 text-primary" />
-                    <span>Profil Saya</span>
+                    <span>My Profile</span>
                   </NavLink>
                   <button
                     type="button"

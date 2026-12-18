@@ -4,6 +4,7 @@ import { Edit, Trash2, UserCheck, Mail, Phone } from 'lucide-react';
 import { useGetBusinessOwners, useDeleteBusinessOwner } from '@/modules/master/business-owners/hooks/useBusinessOwners';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import type { BusinessOwner } from '@/modules/master/business-owners/types';
 
 export function BusinessOwnerListPage() {
@@ -89,20 +90,22 @@ export function BusinessOwnerListPage() {
       meta: { className: 'text-right w-24' },
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex justify-end gap-1 items-center">
+        <div className="flex justify-end gap-1.5 items-center">
           <button
+            type="button"
             onClick={() => navigate(`/master/business-owners/${row.original.id}`)}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-primary transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low rounded-lg text-primary transition-all shadow-2xs cursor-pointer"
             title="Edit Business Owner"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setDeletingOwner({ id: row.original.id, name: row.original.name })}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-error hover:bg-error/5 transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 rounded-lg text-error transition-all shadow-2xs cursor-pointer"
             title="Delete Business Owner"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),
@@ -110,34 +113,34 @@ export function BusinessOwnerListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-on-background mb-1">Master Data Business Owner</h1>
-          <p className="text-secondary text-sm">Kelola data PIC / Business Owner dari pihak customer per department.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Business Owners"
+        description="Manage client PICs and business owners per department."
+        icon={UserCheck}
+      />
 
       <DataTable
         data={businessOwners}
         columns={columns}
         isLoading={isLoading}
-        searchPlaceholder="Cari business owner berdasarkan nama, title, department, atau company..."
+        searchPlaceholder="Search business owner by name, title, department, or company..."
         onAdd={() => navigate('/master/business-owners/new')}
-        addLabel="Tambah Business Owner"
+        addLabel="Add Business Owner"
         onRefresh={refetch}
         exportFilename="business-owners-list"
+        emptyTitle="No Business Owners Found"
+        emptyDescription="Try adjusting your search keywords or add a new business owner."
       />
 
-      {/* Confirm Dialog for Delete Business Owner */}
       <ConfirmDialog
         isOpen={Boolean(deletingOwner)}
         onClose={() => setDeletingOwner(null)}
         onConfirm={handleConfirmDelete}
-        title="Hapus Business Owner?"
-        message={`Apakah Anda yakin ingin menghapus business owner "${deletingOwner?.name || ''}"?`}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
+        title="Delete Business Owner?"
+        message={`Are you sure you want to delete business owner "${deletingOwner?.name || ''}"?`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

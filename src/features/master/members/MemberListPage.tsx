@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2 } from 'lucide-react';
+import { Edit, Trash2, Users } from 'lucide-react';
 import { useGetUsers } from '@/modules/master/users/hooks/useUsers';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import type { User } from '@/modules/master/users/types';
 import type { SortingState, ColumnFiltersState } from '@tanstack/react-table';
 import { MemberDeleteRelationsModal } from './components/MemberDeleteRelationsModal';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 
 export function MemberListPage() {
   const navigate = useNavigate();
@@ -120,10 +121,10 @@ export function MemberListPage() {
               employeeId: row.original.employeeId,
               email: row.original.email
             })}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-error hover:bg-error/5 transition-all cursor-pointer"
-            title="Hapus Member"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 rounded-lg text-error transition-all shadow-2xs cursor-pointer"
+            title="Delete Member"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),
@@ -131,19 +132,18 @@ export function MemberListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-on-background mb-1">Members</h1>
-          <p className="text-secondary text-sm">Manage master data for project team members and resources.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Members"
+        description="Manage master data for project team members and resources."
+        icon={Users}
+      />
 
       <DataTable
         data={users}
         columns={columns}
         isLoading={isLoading}
-        searchPlaceholder="Search members by name, email, or ID..."
+        searchPlaceholder="Search members by name, email, or employee ID..."
         onAdd={() => navigate('/master/members/new')}
         addLabel="New Member"
         totalItems={totalItems}
@@ -154,6 +154,8 @@ export function MemberListPage() {
         onFilterChange={handleFilterChange}
         onRefresh={refetch}
         exportFilename="members-list"
+        emptyTitle="No Members Found"
+        emptyDescription="Try adjusting your search keywords or add a new member."
       />
 
       {/* Member Delete Relations & Cascade Modal */}

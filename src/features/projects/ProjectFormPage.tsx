@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save, Trash2, Calendar, Link as LinkIcon, User, Layers, CalendarDays } from 'lucide-react';
+import { Save, Trash2, Calendar, Link as LinkIcon, User, Layers, CalendarDays } from 'lucide-react';
 import {
   useGetProject,
   useCreateProject,
@@ -22,6 +22,8 @@ import {
 } from '@/shared/lib/project-calculations';
 import { ProjectStatus } from '@/shared/constants/enums';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
+import { LoadingState } from '@/shared/components/common/EmptyState';
 import { AuditInfo } from '@/shared/components/common/AuditInfo';
 
 
@@ -298,58 +300,42 @@ export function ProjectFormPage() {
   };
 
   if (isEditing && isProjectLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-        <span className="ml-3 text-secondary">Loading project details...</span>
-      </div>
-    );
+    return <LoadingState message="Loading project details..." className="min-h-[400px]" />;
   }
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl mx-auto w-full pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-outline-variant pb-6">
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => navigate('/projects')}
-            className="p-2 hover:bg-surface-container-low rounded-full transition-colors cursor-pointer text-secondary"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-3xl font-bold text-on-background mb-1">
-              {isEditing ? 'Edit Project' : 'Create Project'}
-            </h1>
-            <p className="text-secondary text-sm">
-              {isEditing ? 'Update enterprise project settings, dates, and repositories.' : 'Register a new project in the system.'}
-            </p>
-          </div>
-        </div>
-        {isEditing && (
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => navigate(`/projects/${id}/timeline`)}
-              className="flex items-center gap-2 px-3.5 py-2 bg-primary/10 text-primary border border-primary/25 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-xs cursor-pointer"
-              title="Buka Halaman Project Timeline & Gantt"
-            >
-              <CalendarDays className="w-4 h-4" />
-              <span>Project Timeline & Gantt</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDelete}
-              className="flex items-center gap-2 px-3.5 py-2 border border-error/30 text-error rounded-lg hover:bg-error/5 transition-colors text-sm font-semibold shadow-sm cursor-pointer disabled:opacity-50"
-              disabled={deleteMutation.isPending}
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Delete Project</span>
-            </button>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title={isEditing ? 'Edit Project' : 'Create Project'}
+        description={isEditing ? 'Update enterprise project settings, dates, and repositories.' : 'Register a new project in the system.'}
+        icon={Layers}
+        backTo="/projects"
+        backLabel="Back to Projects"
+        actions={
+          isEditing ? (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate(`/projects/${id}/timeline`)}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-primary/10 text-primary border border-primary/25 rounded-lg hover:bg-primary/20 transition-all text-xs font-bold shadow-sm cursor-pointer"
+                title="Open Project Timeline & Gantt"
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>Timeline &amp; Gantt</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-surface border border-error/30 text-error rounded-lg hover:bg-error/5 transition-colors text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                disabled={deleteMutation.isPending}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Project</span>
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

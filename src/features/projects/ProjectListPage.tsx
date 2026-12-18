@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2, Calendar } from 'lucide-react';
+import { Edit, Trash2, Calendar, FolderKanban } from 'lucide-react';
 import { useGetProjects, useDeleteProject } from '@/modules/projects/hooks/useProjects';
 import { useGetPurchaseOrders } from '@/modules/purchase-orders/hooks/usePurchaseOrders';
 import { useGetCompanies } from '@/modules/master/companies/hooks/useCompanies';
@@ -11,6 +11,7 @@ import { useGetMasterApplications } from '@/modules/master/applications/hooks/us
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import type { Project } from '@/modules/projects/types';
 import type { SortingState, ColumnFiltersState } from '@tanstack/react-table';
 import { ProjectStatus } from '@/shared/constants/enums';
@@ -97,7 +98,7 @@ export function ProjectListPage() {
 
   const applicationFilterOptions = useMemo(() => {
     return [
-      { label: 'Tanpa Aplikasi', value: 'null' },
+      { label: 'No Application', value: 'null' },
       ...masterApplications.map(app => ({
         label: app.name,
         value: app.id,
@@ -357,24 +358,24 @@ export function ProjectListPage() {
     },
     {
       id: 'isBilled',
-      header: 'Penagihan',
+      header: 'Billing Status',
       accessorKey: 'isBilled',
       meta: {
-        filterPlaceholder: 'Semua',
+        filterPlaceholder: 'All',
         filterOptions: [
-          { label: 'Ditagih', value: 'true' },
-          { label: 'Belum Ditagih', value: 'false' },
+          { label: 'Billed', value: 'true' },
+          { label: 'Unbilled', value: 'false' },
         ],
       },
       cell: ({ row }) => {
         const isBilled = Boolean(row.original.isBilled);
         return isBilled ? (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
-            Ditagih
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 whitespace-nowrap">
+            Billed
           </span>
         ) : (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
-            Belum Ditagih
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 whitespace-nowrap">
+            Unbilled
           </span>
         );
       },
@@ -382,30 +383,33 @@ export function ProjectListPage() {
     {
       id: 'actions',
       header: 'Actions',
-      meta: { className: 'text-right w-24' },
+      meta: { className: 'text-right w-28' },
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex justify-end gap-1 items-center">
+        <div className="flex justify-end gap-1.5 items-center">
           <button
+            type="button"
             onClick={() => navigate(`/projects/${row.original.id}/timeline`)}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-primary transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low rounded-lg text-primary transition-all shadow-2xs cursor-pointer"
             title="Timeline"
           >
-            <Calendar className="w-4 h-4" />
+            <Calendar className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => navigate(`/projects/${row.original.id}`)}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-secondary hover:text-on-background transition-all cursor-pointer"
-            title="Edit"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low rounded-lg text-secondary hover:text-primary transition-all shadow-2xs cursor-pointer"
+            title="Edit Project"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setDeletingProject({ id: row.original.id, code: row.original.projectCode })}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-error hover:bg-error/5 transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 rounded-lg text-error transition-all shadow-2xs cursor-pointer"
             title="Delete Project"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),
@@ -413,13 +417,12 @@ export function ProjectListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-on-background mb-1">Projects</h1>
-          <p className="text-secondary text-sm">Manage enterprise projects, timelines, and resources.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Projects"
+        description="Manage enterprise projects, timelines, mandays, and billing status."
+        icon={FolderKanban}
+      />
 
       <DataTable
         data={projects}
@@ -438,6 +441,8 @@ export function ProjectListPage() {
         defaultShowFilters={true}
         onRefresh={refetch}
         exportFilename="project-list"
+        emptyTitle="No Projects Found"
+        emptyDescription="Try adjusting your search keywords or column filters."
       />
 
       {/* Confirm Dialog for Delete Project */}
@@ -445,10 +450,10 @@ export function ProjectListPage() {
         isOpen={Boolean(deletingProject)}
         onClose={() => setDeletingProject(null)}
         onConfirm={handleConfirmDelete}
-        title="Hapus Project?"
-        message={`Apakah Anda yakin ingin menghapus project "${deletingProject?.code || ''}"? Seluruh data aktivitas dan timeline project ini akan dihapus.`}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
+        title="Delete Project?"
+        message={`Are you sure you want to delete project "${deletingProject?.code || ''}"? All activities and timeline records will be permanently removed.`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

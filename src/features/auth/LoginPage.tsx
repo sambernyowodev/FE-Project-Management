@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Mail, Lock, Loader2 } from 'lucide-react';
+import { Mail, Lock, Loader2, LogIn } from 'lucide-react';
 import { useLogin } from '../../modules/auth/hooks/useAuth';
 
 export function LoginPage() {
@@ -13,45 +13,49 @@ export function LoginPage() {
 
   return (
     <div className="w-full">
-      <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Welcome Back</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">Sign in to your account to continue</p>
+      <div className="text-center mb-6 border-b border-outline-variant pb-5">
+        <h1 className="text-2xl font-bold text-on-background tracking-tight">Welcome Back</h1>
+        <p className="text-xs text-secondary mt-1">Sign in to your account to continue</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="p-3 text-sm bg-red-50 text-red-600 rounded-lg border border-red-100 flex items-center">
-            <span className="font-medium">{error}</span>
+          <div className="p-3 text-xs font-semibold bg-error-container/50 text-error rounded-lg border border-error/20 flex items-center">
+            <span>{error}</span>
           </div>
         )}
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
+          <label className="block text-xs font-bold text-secondary uppercase tracking-wider mb-1.5">
+            Email Address
+          </label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Mail className="h-5 w-5 text-slate-400" />
+              <Mail className="h-4 w-4 text-secondary" />
             </div>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white transition-shadow outline-none"
+              className="block w-full pl-9 pr-3 py-2 text-xs border border-outline-variant rounded-lg bg-surface text-on-background placeholder:text-secondary/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               placeholder="you@example.com"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Password</label>
+          <label className="block text-xs font-bold text-secondary uppercase tracking-wider mb-1.5">
+            Password
+          </label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Lock className="h-5 w-5 text-slate-400" />
+              <Lock className="h-4 w-4 text-secondary" />
             </div>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white transition-shadow outline-none"
+              className="block w-full pl-9 pr-3 py-2 text-xs border border-outline-variant rounded-lg bg-surface text-on-background placeholder:text-secondary/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               placeholder="••••••••"
             />
           </div>
@@ -60,19 +64,22 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={isPending}
-          className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-70 disabled:cursor-not-allowed transition-all mt-6"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg shadow-sm text-xs font-bold text-on-primary bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer mt-2"
         >
           {isPending ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
-            'Sign in'
+            <>
+              <LogIn className="w-4 h-4" />
+              <span>Sign In</span>
+            </>
           )}
         </button>
       </form>
 
-      <div className="mt-6 text-center text-sm">
-        <span className="text-slate-500 dark:text-slate-400">Don't have an account? </span>
-        <Link to="/register" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+      <div className="mt-6 pt-4 border-t border-outline-variant text-center text-xs">
+        <span className="text-secondary">Don&apos;t have an account? </span>
+        <Link to="/register" className="font-bold text-primary hover:underline transition-colors">
           Register now
         </Link>
       </div>

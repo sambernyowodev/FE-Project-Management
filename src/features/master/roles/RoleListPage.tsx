@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2 } from 'lucide-react';
+import { Edit, Trash2, Shield } from 'lucide-react';
 import { useGetRoles, useDeleteRole } from '@/modules/master/roles/hooks/useRoles';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
+import { PageHeader } from '@/shared/components/common/PageHeader';
 import type { Role } from '@/modules/master/roles/types';
 
 export function RoleListPage() {
@@ -62,20 +63,22 @@ export function RoleListPage() {
       meta: { className: 'text-right w-24' },
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex justify-end gap-1 items-center">
+        <div className="flex justify-end gap-1.5 items-center">
           <button
+            type="button"
             onClick={() => navigate(`/master/roles/${row.original.id}`)}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-primary transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-primary/40 hover:bg-surface-container-low rounded-lg text-primary transition-all shadow-2xs cursor-pointer"
             title="Edit Role"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setDeletingRole({ id: row.original.id, name: row.original.name })}
-            className="p-1.5 hover:bg-surface-container-high rounded-lg text-error hover:bg-error/5 transition-all cursor-pointer"
+            className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 rounded-lg text-error transition-all shadow-2xs cursor-pointer"
             title="Delete Role"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),
@@ -83,13 +86,12 @@ export function RoleListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-on-background mb-1">Roles</h1>
-          <p className="text-secondary text-sm">Configure job roles, titles, and team designations.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 w-full pb-12">
+      <PageHeader
+        title="Roles"
+        description="Configure job roles, titles, and team designations."
+        icon={Shield}
+      />
 
       <DataTable
         data={rawRoles}
@@ -100,17 +102,18 @@ export function RoleListPage() {
         addLabel="New Role"
         onRefresh={refetch}
         exportFilename="roles-list"
+        emptyTitle="No Roles Found"
+        emptyDescription="Try adjusting your search keywords or add a new role."
       />
 
-      {/* Confirm Dialog for Delete Role */}
       <ConfirmDialog
         isOpen={Boolean(deletingRole)}
         onClose={() => setDeletingRole(null)}
         onConfirm={handleConfirmDelete}
-        title="Hapus Role?"
-        message={`Apakah Anda yakin ingin menghapus role "${deletingRole?.name || ''}"?`}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
+        title="Delete Role?"
+        message={`Are you sure you want to delete role "${deletingRole?.name || ''}"?`}
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

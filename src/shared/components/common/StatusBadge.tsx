@@ -10,29 +10,29 @@ type StatusType =
   | 'DEPLOYMENT';
 
 const statusStyles: Record<StatusType, string> = {
-  PLANNING: "bg-sky-900/15 text-sky-900 border-sky-900/30",
-  IN_PROGRESS: "bg-orange-100 text-orange-700 border-orange-200",
-  SIT: "bg-cyan-100 text-cyan-700 border-cyan-200",
-  UAT: "bg-blue-900/15 text-blue-900 border-blue-900/30",
-  PENTEST: "bg-yellow-100 text-yellow-800 border-yellow-300",
-  FUT: "bg-purple-100 text-purple-700 border-purple-200",
-  DEPLOYMENT: "bg-teal-100 text-teal-800 border-teal-200",
-  CLOSED: "bg-green-100 text-green-700 border-green-200",
-  ON_HOLD: "bg-amber-100 text-amber-800 border-amber-300",
-  CANCELLED: "bg-red-100 text-red-700 border-red-200",
-  OPEN: "bg-red-100 text-red-700 border-red-200",
-  DEV_DONE: "bg-indigo-100 text-indigo-700 border-indigo-200",
-  SIT_DONE: "bg-cyan-100 text-cyan-700 border-cyan-200",
-  UAT_DONE: "bg-blue-900/15 text-blue-900 border-blue-900/30",
-  DONE: "bg-green-100 text-green-700 border-green-200",
+  PLANNING: "bg-sky-500/10 text-sky-800 dark:text-sky-300 border-sky-500/25",
+  IN_PROGRESS: "bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/25",
+  SIT: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/25",
+  UAT: "bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/25",
+  PENTEST: "bg-yellow-500/15 text-yellow-800 dark:text-yellow-300 border-yellow-500/30",
+  FUT: "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/25",
+  DEPLOYMENT: "bg-teal-500/10 text-teal-800 dark:text-teal-300 border-teal-500/25",
+  CLOSED: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+  ON_HOLD: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25",
+  CANCELLED: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25",
+  OPEN: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25",
+  DEV_DONE: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25",
+  SIT_DONE: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/25",
+  UAT_DONE: "bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/25",
+  DONE: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const lookupKey = status.replace(/ /g, '_') as StatusType;
-  const style = statusStyles[lookupKey] || "bg-gray-100 text-gray-700 border-gray-200";
+  const style = statusStyles[lookupKey] || "bg-surface-container-high text-secondary border-outline-variant";
 
   return (
-    <span className={cn("px-2.5 py-0.5 rounded-full text-[11px] font-semibold border inline-flex items-center justify-center uppercase", style, className)}>
+    <span className={cn("px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center justify-center uppercase whitespace-nowrap", style, className)}>
       {status.replace(/_/g, ' ')}
     </span>
   );

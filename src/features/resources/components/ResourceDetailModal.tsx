@@ -67,9 +67,9 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-secondary mt-1">
-                <span>NIP: <strong className="font-mono text-on-background">{resource.employeeId}</strong></span>
+                <span>Employee ID: <strong className="font-mono text-on-background">{resource.employeeId}</strong></span>
                 <span>Email: <strong className="text-on-background">{resource.email}</strong></span>
-                <span>Role Utama: <strong className="text-primary">{resource.primaryRole}</strong></span>
+                <span>Primary Role: <strong className="text-primary">{resource.primaryRole}</strong></span>
               </div>
             </div>
           </div>
@@ -85,14 +85,14 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
         {/* Workload Status Pill Banner */}
         <div className="px-6 py-3 bg-surface-container-lowest border-b border-outline-variant flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-secondary">Status Beban Saat Ini:</span>
+            <span className="text-xs font-bold text-secondary">Current Workload Status:</span>
             {resource.isIdle ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 rounded-full text-xs font-bold">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Idle (Tersedia / Siap Dialokasikan)
+                Idle (Available for Allocation)
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 rounded-full text-xs font-bold">
                 <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
                 {resource.workloadLabel}
               </span>
@@ -103,16 +103,16 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
           <div className="flex items-center gap-4 text-xs font-medium text-secondary">
             <span className="flex items-center gap-1">
               <FolderKanban className="w-3.5 h-3.5 text-primary" />
-              <strong>{resource.activeProjectCount}</strong> Project Aktif
+              <strong>{resource.activeProjectCount}</strong> Active Projects
             </span>
             <span>•</span>
             <span className="flex items-center gap-1">
               <TicketCheck className="w-3.5 h-3.5 text-purple-600" />
-              <strong>{resource.activeSupportCount}</strong> Support Aktif
+              <strong>{resource.activeSupportCount}</strong> Active Supports
             </span>
             <span>•</span>
             <span>
-              Total Selesai: <strong>{resource.completedProjectCount + resource.completedSupportCount}</strong>
+              Completed: <strong>{resource.completedProjectCount + resource.completedSupportCount}</strong>
             </span>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
             }`}
           >
             <AlertCircle className="w-3.5 h-3.5" />
-            <span>Pekerjaan Sedang Dipegang ({resource.totalActiveWorkload})</span>
+            <span>Active Assignments ({resource.totalActiveWorkload})</span>
           </button>
           <button
             onClick={() => setActiveTab('completed')}
@@ -139,7 +139,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Riwayat Selesai ({resource.completedProjectCount + resource.completedSupportCount})</span>
+            <span>Completed History ({resource.completedProjectCount + resource.completedSupportCount})</span>
           </button>
         </div>
 
@@ -152,7 +152,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                 <h4 className="text-xs font-bold text-secondary uppercase tracking-wider flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <FolderKanban className="w-4 h-4 text-primary" />
-                    <span>Project yang Belum Close ({resource.activeProjects.length})</span>
+                    <span>Open Projects ({resource.activeProjects.length})</span>
                   </span>
                   <span className="text-[11px] font-medium text-secondary">
                     Total Mandays: {Math.round(resource.totalAssignedMandays)} md
@@ -161,7 +161,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
 
                 {resource.activeProjects.length === 0 ? (
                   <div className="p-4 rounded-xl border border-dashed border-outline-variant bg-surface-container-low text-center text-xs text-secondary">
-                    Tidak ada project aktif yang sedang dipegang.
+                    No active projects assigned.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -217,7 +217,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                             }}
                             className="flex items-center gap-1 text-primary hover:underline font-bold cursor-pointer"
                           >
-                            <span>Buka Timeline</span>
+                            <span>Open Timeline</span>
                             <ExternalLink className="w-3 h-3" />
                           </button>
                         </div>
@@ -232,16 +232,16 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                 <h4 className="text-xs font-bold text-secondary uppercase tracking-wider flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <TicketCheck className="w-4 h-4 text-purple-600" />
-                    <span>Tiket Support yang Belum Close ({resource.activeSupports.length})</span>
+                    <span>Open Support Tickets ({resource.activeSupports.length})</span>
                   </span>
                   <span className="text-[11px] font-medium text-secondary">
-                    Total Jam Kerja: {resource.totalSupportHours} Jam
+                    Total Hours: {resource.totalSupportHours} hrs
                   </span>
                 </h4>
 
                 {resource.activeSupports.length === 0 ? (
                   <div className="p-4 rounded-xl border border-dashed border-outline-variant bg-surface-container-low text-center text-xs text-secondary">
-                    Tidak ada tiket support aktif yang sedang dipegang.
+                    No active support tickets assigned.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -272,7 +272,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                               {sup.roleName || 'Assignee'}
                             </span>
                             <span className="text-secondary font-mono">
-                              {sup.hoursSpent} jam
+                              {sup.hoursSpent} hrs
                             </span>
                           </div>
 
@@ -283,7 +283,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                             }}
                             className="flex items-center gap-1 text-purple-600 hover:underline font-bold cursor-pointer"
                           >
-                            <span>Buka Support</span>
+                            <span>Open Support</span>
                             <ExternalLink className="w-3 h-3" />
                           </button>
                         </div>
@@ -299,12 +299,12 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
               <div className="flex flex-col gap-3">
                 <h4 className="text-xs font-bold text-secondary uppercase tracking-wider flex items-center gap-1.5">
                   <FolderKanban className="w-4 h-4 text-emerald-600" />
-                  <span>Riwayat Project Selesai / Non-Aktif ({resource.completedProjects.length})</span>
+                  <span>Completed / Inactive Projects ({resource.completedProjects.length})</span>
                 </h4>
 
                 {resource.completedProjects.length === 0 ? (
                   <div className="p-4 rounded-xl border border-dashed border-outline-variant bg-surface-container-low text-center text-xs text-secondary">
-                    Belum ada riwayat project non-aktif (Closed, On Hold, Cancelled).
+                    No completed or inactive project history yet.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -346,7 +346,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                             }}
                             className="flex items-center gap-1 text-primary hover:underline font-bold cursor-pointer"
                           >
-                            <span>Buka Timeline</span>
+                            <span>Open Timeline</span>
                             <ExternalLink className="w-3 h-3" />
                           </button>
                         </div>
@@ -360,12 +360,12 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
               <div className="flex flex-col gap-3">
                 <h4 className="text-xs font-bold text-secondary uppercase tracking-wider flex items-center gap-1.5">
                   <TicketCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Riwayat Tiket Support Selesai / Done ({resource.completedSupports.length})</span>
+                  <span>Completed Support Tickets ({resource.completedSupports.length})</span>
                 </h4>
 
                 {resource.completedSupports.length === 0 ? (
                   <div className="p-4 rounded-xl border border-dashed border-outline-variant bg-surface-container-low text-center text-xs text-secondary">
-                    Belum ada riwayat tiket support yang berstatus DONE.
+                    No completed support ticket history yet.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -396,7 +396,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                               {sup.roleName || 'Assignee'}
                             </span>
                             <span className="text-secondary font-mono">
-                              {sup.hoursSpent || 0} jam
+                              {sup.hoursSpent || 0} hrs
                             </span>
                           </div>
 
@@ -407,7 +407,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
                             }}
                             className="flex items-center gap-1 text-purple-600 hover:underline font-bold cursor-pointer"
                           >
-                            <span>Buka Support</span>
+                            <span>Open Support</span>
                             <ExternalLink className="w-3 h-3" />
                           </button>
                         </div>
@@ -426,7 +426,7 @@ export function ResourceDetailModal({ isOpen, onClose, resource }: ResourceDetai
             onClick={onClose}
             className="px-5 py-2 bg-surface-container-high hover:bg-surface-container-highest text-on-background rounded-lg text-xs font-bold transition-all cursor-pointer"
           >
-            Tutup
+            Close
           </button>
         </div>
       </div>

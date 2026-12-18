@@ -21,8 +21,10 @@ import {
   Filter,
   X,
   RotateCw,
+  Plus,
 } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
+import { EmptyState } from '@/shared/components/common/EmptyState'
 
 // Extend TanStack ColumnMeta for custom props (className, filterOptions)
 declare module '@tanstack/react-table' {
@@ -64,6 +66,9 @@ interface DataTableProps<T> {
   rowSelection?: Record<string, boolean>
   onRowSelectionChange?: (rowSelection: Record<string, boolean>) => void
   hideFilter?: boolean
+  showSelection?: boolean
+  emptyTitle?: string
+  emptyDescription?: string
   onRefresh?: () => void
   onEdit?: (row: T) => void
   onDelete?: (row: T) => void
@@ -94,8 +99,12 @@ export default function DataTable<T>({
   rowSelection: externalRowSelection,
   onRowSelectionChange,
   hideFilter = false,
+  showSelection,
+  emptyTitle = 'No data found',
+  emptyDescription = 'Try adjusting your search keywords or filter criteria.',
   onRefresh,
 }: DataTableProps<T>) {
+  const shouldShowSelection = showSelection ?? Boolean(onRowSelectionChange || externalRowSelection)
   const [searchTerm, setSearchTerm] = useState('')
   const [showFilters, setShowFilters] = useState(defaultShowFilters)
   const [sorting, setSorting] = useState<SortingState>([])
@@ -285,11 +294,11 @@ export default function DataTable<T>({
   const filterableColumns = table.getAllLeafColumns().filter(col => col.getCanFilter() && col.accessorFn != null)
 
   return (
-    <div className="w-full bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant overflow-hidden">
+    <div className="w-full bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant overflow-hidden flex flex-col">
       {/* Table Toolbar */}
-      <div className="p-4 sm:p-5 border-b border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-4 border-b border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Search */}
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary" />
           <input
             type="text"
@@ -307,7 +316,7 @@ export default function DataTable<T>({
             }}
             className={cn(
               'w-full pl-9 pr-4 py-2 rounded-lg border border-outline-variant',
-              'text-sm bg-background focus:bg-surface-container-lowest',
+              'text-xs bg-surface text-on-background placeholder:text-secondary',
               'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
               'transition-all'
             )}
@@ -318,48 +327,56 @@ export default function DataTable<T>({
         <div className="flex items-center gap-2 flex-wrap justify-end sm:justify-start w-full sm:w-auto">
           {!hideFilter && (
             <button
+              type="button"
               onClick={() => setShowFilters(!showFilters)}
               className={cn(
-                "relative p-2 border border-outline-variant rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-colors cursor-pointer",
-                showFilters && "bg-surface-container-low text-on-background",
+                "relative inline-flex items-center gap-1.5 px-3 py-2 border border-outline-variant bg-surface rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-all text-xs font-bold shadow-sm cursor-pointer",
+                showFilters && "bg-surface-container-low text-on-background border-primary/40",
                 activeFiltersCount > 0 && "border-primary text-primary"
               )}
               title="Filters"
             >
-              <Filter size={18} />
+              <Filter className="w-3.5 h-3.5" />
+              <span>Filter</span>
               {activeFiltersCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary text-white text-[10px] flex items-center justify-center rounded-full">
+                <span className="ml-0.5 px-1.5 py-0.2 bg-primary text-on-primary text-[10px] font-bold rounded-full">
                   {activeFiltersCount}
                 </span>
               )}
             </button>
           )}
           <button
+            type="button"
             onClick={downloadCSV}
             disabled={displayRows.length === 0}
             title="Export CSV"
-            className="p-2 border border-outline-variant rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-colors hidden sm:flex disabled:opacity-50 cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 border border-outline-variant bg-surface rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-all text-xs font-bold shadow-sm disabled:opacity-50 cursor-pointer"
           >
-            <Download size={18} />
+            <Download className="w-3.5 h-3.5" />
+            <span>Export</span>
           </button>
           {onRefresh && (
             <button
+              type="button"
               onClick={onRefresh}
               title="Refresh"
               className={cn(
-                "p-2 border border-outline-variant rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-colors cursor-pointer",
-                isLoading && "animate-spin text-primary border-primary"
+                "inline-flex items-center gap-1.5 px-3 py-2 border border-outline-variant bg-surface rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-all text-xs font-bold shadow-sm cursor-pointer",
+                isLoading && "text-primary border-primary/40"
               )}
             >
-              <RotateCw size={18} />
+              <RotateCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin text-primary")} />
+              <span className="hidden sm:inline">Refresh</span>
             </button>
           )}
           {onAdd && (
             <button
+              type="button"
               onClick={onAdd}
-              className="px-4 py-2 bg-primary text-on-primary text-sm font-semibold rounded-lg shadow-sm hover:bg-primary/95 hover:shadow transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary text-xs font-bold rounded-lg shadow-sm hover:bg-primary/90 transition-colors cursor-pointer"
             >
-              {addLabel || 'Add New'}
+              <Plus className="w-4 h-4" />
+              <span>{addLabel || 'Add New'}</span>
             </button>
           )}
         </div>
@@ -367,12 +384,13 @@ export default function DataTable<T>({
 
       {/* Filter Panel */}
       {showFilters && (
-        <div className="p-4 bg-surface-container-low/30 border-b border-outline-variant">
+        <div className="p-4 bg-surface-container-low/40 border-b border-outline-variant">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary">Column Filters</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-secondary">Column Filters</h3>
             <button
+              type="button"
               onClick={clearFilters}
-              className="text-xs text-primary hover:underline font-semibold cursor-pointer"
+              className="text-xs text-primary hover:underline font-bold cursor-pointer"
             >
               Reset All
             </button>
@@ -383,7 +401,7 @@ export default function DataTable<T>({
               const headerText = typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id
               return (
                 <div key={column.id} className="space-y-1">
-                  <label className="text-[10px] font-semibold text-secondary ml-1">
+                  <label className="text-[11px] font-bold text-secondary ml-0.5">
                     {headerText}
                   </label>
                   {meta?.filterOptions ? (
@@ -393,14 +411,12 @@ export default function DataTable<T>({
                       onChange={(e) => {
                         const value = e.target.value || undefined
                         column.setFilterValue(value)
-                        if (isServerSide) {
-                          // Handled by TanStack and internal updater
-                        } else {
+                        if (!isServerSide) {
                           setPagination(prev => ({ ...prev, pageIndex: 0 }))
                         }
                       }}
                       className={cn(
-                        "w-full px-3 py-1.5 text-xs rounded-md border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-1 focus:ring-primary text-on-background transition-all",
+                        "w-full px-3 py-1.5 text-xs rounded-lg border border-outline-variant bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-on-background transition-all",
                         meta.filterDisabled
                           ? "bg-surface-container-low text-secondary/50 cursor-not-allowed opacity-75"
                           : "cursor-pointer"
@@ -432,9 +448,8 @@ export default function DataTable<T>({
                           }
                         }}
                         onClick={(e) => (e.currentTarget as HTMLInputElement).showPicker?.()}
-                        title="Dari Tanggal"
-                        placeholder="Dari"
-                        className="w-1/2 px-1.5 py-1 text-[11px] rounded-md border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-1 focus:ring-primary text-on-background cursor-pointer"
+                        title="From Date"
+                        className="w-1/2 px-2 py-1.5 text-[11px] rounded-lg border border-outline-variant bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-on-background cursor-pointer"
                       />
                       <span className="text-[10px] text-secondary font-medium shrink-0">-</span>
                       <input
@@ -452,9 +467,8 @@ export default function DataTable<T>({
                           }
                         }}
                         onClick={(e) => (e.currentTarget as HTMLInputElement).showPicker?.()}
-                        title="Sampai Tanggal"
-                        placeholder="Sampai"
-                        className="w-1/2 px-1.5 py-1 text-[11px] rounded-md border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-1 focus:ring-primary text-on-background cursor-pointer"
+                        title="To Date"
+                        className="w-1/2 px-2 py-1.5 text-[11px] rounded-lg border border-outline-variant bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-on-background cursor-pointer"
                       />
                       {Boolean(column.getFilterValue()) && (
                         <button
@@ -466,7 +480,7 @@ export default function DataTable<T>({
                             }
                           }}
                           className="text-secondary hover:text-on-background cursor-pointer shrink-0 ml-0.5"
-                          title="Hapus filter rentang tanggal"
+                          title="Clear date range filter"
                         >
                           <X size={12} />
                         </button>
@@ -480,9 +494,7 @@ export default function DataTable<T>({
                         onChange={(e) => {
                           const value = e.target.value || undefined
                           column.setFilterValue(value)
-                          if (isServerSide) {
-                            // Handled by TanStack and internal updater
-                          } else {
+                          if (!isServerSide) {
                             setPagination(prev => ({ ...prev, pageIndex: 0 }))
                           }
                         }}
@@ -493,17 +505,16 @@ export default function DataTable<T>({
                         }}
                         placeholder={`Filter ${headerText}...`}
                         className={cn(
-                          "w-full px-3 py-1.5 text-xs rounded-md border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-1 focus:ring-primary text-on-background",
+                          "w-full px-3 py-1.5 text-xs rounded-lg border border-outline-variant bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-on-background",
                           meta?.filterType === 'date' && "cursor-pointer"
                         )}
                       />
                       {Boolean(column.getFilterValue()) && (
                         <button
+                          type="button"
                           onClick={() => {
                             column.setFilterValue(undefined)
-                            if (isServerSide) {
-                              // Handled by TanStack and internal updater
-                            } else {
+                            if (!isServerSide) {
                               setPagination(prev => ({ ...prev, pageIndex: 0 }))
                             }
                           }}
@@ -523,18 +534,20 @@ export default function DataTable<T>({
 
       {/* Table Container */}
       <div className="overflow-x-auto w-full">
-        <table className="w-full text-sm text-left whitespace-nowrap">
-          <thead className="bg-surface-container-low/50 text-secondary font-medium border-b border-outline-variant">
+        <table className="w-full text-xs text-left border-collapse whitespace-nowrap">
+          <thead>
             {table.getHeaderGroups().map(headerGroup => (
-              <tr key={headerGroup.id}>
-                <th className="px-5 py-3.5 w-12 text-center">
-                  <input
-                    type="checkbox"
-                    className="rounded border-outline-variant text-primary focus:ring-primary cursor-pointer"
-                    checked={table.getIsAllRowsSelected()}
-                    onChange={table.getToggleAllRowsSelectedHandler()}
-                  />
-                </th>
+              <tr key={headerGroup.id} className="bg-surface-container-low border-b border-outline-variant text-secondary font-bold uppercase tracking-wider">
+                {shouldShowSelection && (
+                  <th className="py-3.5 px-4 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      className="rounded border-outline-variant text-primary focus:ring-primary cursor-pointer"
+                      checked={table.getIsAllRowsSelected()}
+                      onChange={table.getToggleAllRowsSelectedHandler()}
+                    />
+                  </th>
+                )}
                 {headerGroup.headers.map(header => {
                   const meta = header.column.columnDef.meta
                   const canSort = header.column.getCanSort()
@@ -543,8 +556,8 @@ export default function DataTable<T>({
                       key={header.id}
                       onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                       className={cn(
-                        'px-5 py-3.5 select-none font-semibold text-xs uppercase tracking-wider',
-                        canSort && 'cursor-pointer hover:bg-surface-container-low/85',
+                        'py-3.5 px-4 select-none font-bold text-xs uppercase tracking-wider',
+                        canSort && 'cursor-pointer hover:bg-surface-container-high/50 transition-colors',
                         meta?.className
                       )}
                     >
@@ -569,39 +582,43 @@ export default function DataTable<T>({
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-outline-variant text-on-background">
+          <tbody className="divide-y divide-outline-variant/60 text-on-background">
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="animate-pulse">
-                  <td className="px-5 py-4"><div className="w-4 h-4 bg-surface-container-high rounded mx-auto"></div></td>
+                  {shouldShowSelection && (
+                    <td className="py-3.5 px-4"><div className="w-4 h-4 bg-surface-container-high rounded mx-auto" /></td>
+                  )}
                   {columns.map((_, j) => (
-                    <td key={j} className="px-5 py-4">
-                      <div className="h-4 bg-surface-container-high rounded w-full max-w-[80%]"></div>
+                    <td key={j} className="py-3.5 px-4">
+                      <div className="h-4 bg-surface-container-high rounded w-full max-w-[80%]" />
                     </td>
                   ))}
                 </tr>
               ))
             ) : displayRows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="px-5 py-10 text-center text-secondary">
-                  No data found.
+                <td colSpan={columns.length + (shouldShowSelection ? 1 : 0)} className="p-0">
+                  <EmptyState title={emptyTitle} description={emptyDescription} />
                 </td>
               </tr>
             ) : (
               displayRows.map((row: any) => (
-                <tr key={row.id} className="hover:bg-surface-container-low/40 transition-colors">
-                  <td className="px-5 py-3 text-center">
-                    <input
-                      type="checkbox"
-                      className="rounded border-outline-variant text-primary focus:ring-primary cursor-pointer"
-                      checked={row.getIsSelected()}
-                      onChange={row.getToggleSelectedHandler()}
-                    />
-                  </td>
+                <tr key={row.id} className="hover:bg-surface-container-low/50 transition-colors group">
+                  {shouldShowSelection && (
+                    <td className="py-3.5 px-4 text-center">
+                      <input
+                        type="checkbox"
+                        className="rounded border-outline-variant text-primary focus:ring-primary cursor-pointer"
+                        checked={row.getIsSelected()}
+                        onChange={row.getToggleSelectedHandler()}
+                      />
+                    </td>
+                  )}
                   {row.getVisibleCells().map((cell: any) => {
                     const meta = cell.column.columnDef.meta
                     return (
-                      <td key={cell.id} className={cn('px-5 py-3 text-sm', meta?.className)}>
+                      <td key={cell.id} className={cn('py-3.5 px-4 text-xs', meta?.className)}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     )
@@ -616,53 +633,62 @@ export default function DataTable<T>({
       {/* Pagination Footer */}
       {!isLoading && totalCount > 0 && (
         <div className="px-5 py-4 border-t border-outline-variant bg-surface-container-lowest flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="text-sm text-secondary">
-            Showing <span className="font-semibold text-on-background">{startIndex + 1}</span> to <span className="font-semibold text-on-background">{Math.min(startIndex + itemsPerPage, totalCount)}</span> of <span className="font-semibold text-on-background">{totalCount}</span> entries
+          <p className="text-xs text-secondary">
+            Showing <span className="font-semibold text-on-background">{startIndex + 1}</span> -{' '}
+            <span className="font-semibold text-on-background">{Math.min(startIndex + itemsPerPage, totalCount)}</span> of{' '}
+            <span className="font-semibold text-on-background">{totalCount}</span> entries
           </p>
           <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
               className="p-1.5 rounded border border-outline-variant text-secondary hover:bg-surface-container-low disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
-              <ChevronLeft size={18} />
+              <ChevronLeft size={16} />
             </button>
-            <div className="flex items-center gap-1 px-2">
-              {(() => {
-                const pages = []
-                const maxVisible = 5
-                let startPage = Math.max(1, currentPage - 2)
-                const endPage = Math.min(totalPages, startPage + maxVisible - 1)
-
-                if (endPage - startPage < maxVisible - 1) {
-                  startPage = Math.max(1, endPage - maxVisible + 1)
-                }
-
-                for (let i = startPage; i <= endPage; i++) {
-                  pages.push(
+            <div className="flex items-center gap-1 px-1">
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((p) => {
+                  if (totalPages <= 5) return true
+                  return Math.abs(p - currentPage) <= 1 || p === 1 || p === totalPages
+                })
+                .reduce<(number | string)[]>((acc, p, idx, arr) => {
+                  if (idx > 0 && p - (arr[idx - 1] as number) > 1) {
+                    acc.push('...')
+                  }
+                  acc.push(p)
+                  return acc
+                }, [])
+                .map((item, index) =>
+                  typeof item === 'number' ? (
                     <button
-                      key={i}
-                      onClick={() => handlePageChange(i)}
+                      type="button"
+                      key={item}
+                      onClick={() => handlePageChange(item)}
                       className={cn(
-                        "w-8 h-8 flex items-center justify-center rounded-md text-sm font-semibold transition-colors cursor-pointer",
-                        i === currentPage
-                          ? "bg-primary text-on-primary"
+                        "w-7 h-7 flex items-center justify-center rounded-md text-xs font-semibold transition-colors cursor-pointer",
+                        item === currentPage
+                          ? "bg-primary text-on-primary font-bold"
                           : "text-secondary hover:bg-surface-container-low hover:text-on-background"
                       )}
                     >
-                      {i}
+                      {item}
                     </button>
+                  ) : (
+                    <span key={`dots-${index}`} className="px-1 text-xs text-secondary font-bold">
+                      ...
+                    </span>
                   )
-                }
-                return pages
-              })()}
+                )}
             </div>
             <button
+              type="button"
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
               className="p-1.5 rounded border border-outline-variant text-secondary hover:bg-surface-container-low disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
-              <ChevronRight size={18} />
+              <ChevronRight size={16} />
             </button>
           </div>
         </div>
