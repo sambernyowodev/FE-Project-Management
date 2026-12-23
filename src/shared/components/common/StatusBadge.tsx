@@ -27,13 +27,13 @@ const statusStyles: Record<StatusType, string> = {
   DONE: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
 };
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
-  const lookupKey = status.replace(/ /g, '_') as StatusType;
+export function StatusBadge({ status, className }: Readonly<{ status: string; className?: string }>) {
+  const lookupKey = status.replaceAll(' ', '_') as StatusType;
   const style = statusStyles[lookupKey] || "bg-surface-container-high text-secondary border-outline-variant";
 
   return (
     <span className={cn("px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center justify-center uppercase whitespace-nowrap", style, className)}>
-      {status.replace(/_/g, ' ')}
+      {status.replaceAll('_', ' ')}
     </span>
   );
 }

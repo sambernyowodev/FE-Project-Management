@@ -39,7 +39,7 @@ const masterNavigation = [
   { name: 'Department', href: '/master/departments', icon: Network },
   { name: 'Business Owner', href: '/master/business-owners', icon: UserCheck },
   { name: 'Members', href: '/master/members', icon: Users },
-  { name: 'Applications', href: '/master/applications', icon: AppWindow },
+  { name: 'Aplikasi', href: '/master/applications', icon: AppWindow },
   { name: 'Roles', href: '/master/roles', icon: Shield },
   { name: 'Holidays', href: '/master/holidays', icon: CalendarDays },
 ];

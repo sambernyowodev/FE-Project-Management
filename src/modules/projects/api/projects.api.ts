@@ -270,6 +270,17 @@ export const projectsApi = {
       .single();
     if (error) throw error;
 
+    // Preserve existing remarks if keeping the same PO
+    const { data: existingPoLink } = await supabase
+      .from('po_projects')
+      .select('po_id, remarks')
+      .eq('project_id', id)
+      .maybeSingle();
+
+    const preservedRemarks = existingPoLink && existingPoLink.po_id === data.poId
+      ? existingPoLink.remarks
+      : null;
+
     // Delete existing PO project relationship
     const { error: delErr } = await supabase
       .from('po_projects')
@@ -284,6 +295,7 @@ export const projectsApi = {
           po_id: data.poId,
           project_id: id,
           allocated_mandays: proj.total_mandays || 0,
+          remarks: preservedRemarks,
         });
       if (poErr) throw poErr;
 

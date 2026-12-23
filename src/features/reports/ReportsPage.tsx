@@ -106,8 +106,8 @@ function SearchableSelect({
                     setIsOpen(false);
                   }}
                   className={`px-3 py-2.5 text-left text-xs rounded-lg transition-colors flex justify-between items-center cursor-pointer ${o.id === value
-                      ? 'bg-primary/10 text-primary font-bold'
-                      : 'hover:bg-surface-container-low text-on-background'
+                    ? 'bg-primary/10 text-primary font-bold'
+                    : 'hover:bg-surface-container-low text-on-background'
                     }`}
                 >
                   <span>{o.label}</span>
@@ -463,7 +463,7 @@ export function ReportsPage() {
 
     const metaData = [
       { key: 'Ticket Code', value: ticket.ticketCode },
-      { key: 'Master Aplikasi', value: ticket.application?.name || ticket.masterProject?.name || 'Tanpa Aplikasi' },
+      { key: 'Aplikasi', value: ticket.application?.name || ticket.masterProject?.name || 'Tanpa Aplikasi' },
       { key: 'Customer', value: ticket.customer || '-' },
       { key: 'PIC Client', value: ticket.picClient || '-' },
       { key: 'Judul Issue', value: ticket.issueTitle },
@@ -712,7 +712,7 @@ export function ReportsPage() {
 
     const supportRows = filteredSupport.map(t => ({
       'Ticket Code': t.ticketCode,
-      'Master Aplikasi': t.projectName,
+      'Aplikasi': t.projectName,
       'Judul Issue': t.issueTitle,
       'Customer / Company': t.customer,
       'Department': t.departmentName,
@@ -776,8 +776,8 @@ export function ReportsPage() {
           type="button"
           onClick={() => setActiveTab('project')}
           className={`px-6 py-3 text-xs font-bold uppercase tracking-wider border-b-2 cursor-pointer transition-all flex items-center gap-2 ${activeTab === 'project'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-secondary hover:text-on-background'
+            ? 'border-primary text-primary'
+            : 'border-transparent text-secondary hover:text-on-background'
             }`}
         >
           <Briefcase className="w-4 h-4" />
@@ -787,8 +787,8 @@ export function ReportsPage() {
           type="button"
           onClick={() => setActiveTab('support')}
           className={`px-6 py-3 text-xs font-bold uppercase tracking-wider border-b-2 cursor-pointer transition-all flex items-center gap-2 ${activeTab === 'support'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-secondary hover:text-on-background'
+            ? 'border-primary text-primary'
+            : 'border-transparent text-secondary hover:text-on-background'
             }`}
         >
           <Layers className="w-4 h-4" />
@@ -811,8 +811,8 @@ export function ReportsPage() {
                 <button
                   onClick={() => setProjectSubTab('overview')}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${projectSubTab === 'overview'
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-secondary hover:text-on-background'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-secondary hover:text-on-background'
                     }`}
                 >
                   Overview Semua Project
@@ -820,8 +820,8 @@ export function ReportsPage() {
                 <button
                   onClick={() => setProjectSubTab('detail')}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${projectSubTab === 'detail'
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-secondary hover:text-on-background'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-secondary hover:text-on-background'
                     }`}
                 >
                   Fokus Detail Project
@@ -939,7 +939,7 @@ export function ReportsPage() {
                       </div>
 
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-bold text-on-background">Master Aplikasi</label>
+                        <label className="text-xs font-bold text-on-background">Nama Aplikasi</label>
                         <select
                           value={projectApplicationFilter}
                           onChange={(e) => setProjectApplicationFilter(e.target.value)}
@@ -1312,8 +1312,8 @@ export function ReportsPage() {
                 <button
                   onClick={() => setSupportSubTab('overview')}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${supportSubTab === 'overview'
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-secondary hover:text-on-background'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-secondary hover:text-on-background'
                     }`}
                 >
                   Overview Semua Tiket
@@ -1321,8 +1321,8 @@ export function ReportsPage() {
                 <button
                   onClick={() => setSupportSubTab('detail')}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${supportSubTab === 'detail'
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-secondary hover:text-on-background'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-secondary hover:text-on-background'
                     }`}
                 >
                   Fokus Detail Tiket
@@ -1427,7 +1427,7 @@ export function ReportsPage() {
                       </div>
 
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-bold text-on-background">Master Aplikasi</label>
+                        <label className="text-xs font-bold text-on-background">Nama Aplikasi</label>
                         <select
                           value={supportApplicationFilter}
                           onChange={(e) => setSupportApplicationFilter(e.target.value)}
@@ -1514,7 +1514,7 @@ export function ReportsPage() {
                             <thead>
                               <tr className="bg-surface-container-low border-b border-outline-variant text-[10px] font-bold text-secondary uppercase tracking-wider">
                                 <th className="px-6 py-3.5">Ticket Code</th>
-                                <th className="px-6 py-3.5">Master Aplikasi</th>
+                                <th className="px-6 py-3.5">Aplikasi</th>
                                 <th className="px-6 py-3.5">Judul Issue</th>
                                 <th className="px-6 py-3.5">Customer</th>
                                 <th className="px-6 py-3.5">Status</th>

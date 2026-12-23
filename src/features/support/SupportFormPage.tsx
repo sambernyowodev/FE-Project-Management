@@ -316,9 +316,9 @@ export function SupportFormPage() {
             </h2>
 
             <div className="flex flex-col gap-5">
-              {/* Master Aplikasi Selection */}
+              {/* Nama Aplikasi Selection */}
               <div className="flex flex-col gap-2" ref={projectContainerRef}>
-                <label className="text-sm font-semibold text-on-background">Master Aplikasi</label>
+                <label className="text-sm font-semibold text-on-background">Nama Aplikasi</label>
                 <div className="relative">
                   <button
                     type="button"
@@ -341,7 +341,7 @@ export function SupportFormPage() {
                     <div className="absolute z-50 left-0 right-0 mt-1 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg flex flex-col p-2 gap-2 max-h-80">
                       <input
                         type="text"
-                        placeholder="Cari Master Aplikasi..."
+                        placeholder="Cari Aplikasi..."
                         value={projectSearchQuery}
                         onChange={e => setProjectSearchQuery(e.target.value)}
                         className="w-full px-3 py-1.5 border border-outline-variant rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-primary bg-background"

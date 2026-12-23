@@ -100,7 +100,7 @@ export function SupportListPage() {
     },
     {
       id: 'applicationId',
-      header: 'Master Aplikasi',
+      header: 'Nama Aplikasi',
       accessorKey: 'projectName',
       meta: {
         filterOptions: appFilterOptions,

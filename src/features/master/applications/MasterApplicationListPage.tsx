@@ -56,7 +56,7 @@ export function MasterApplicationListPage() {
         refetch();
       },
       onError: (err: any) => {
-        alert(err?.message || 'Gagal menghapus master aplikasi. Pastikan aplikasi ini tidak digunakan di project yang aktif.');
+        alert(err?.message || 'Failed to delete application. Ensure it is not used by any active project.');
         setDeletingApp(null);
       }
     });
@@ -141,8 +141,8 @@ export function MasterApplicationListPage() {
   return (
     <div className="flex flex-col gap-6 w-full pb-12">
       <PageHeader
-        title="Applications"
-        description="Manage software applications and platform master catalog."
+        title="Aplikasi"
+        description="Manage software applications and platform catalog."
         icon={AppWindow}
       />
 

@@ -73,6 +73,19 @@ export const useAddProjectToPO = () => {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders', variables.poId] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
       queryClient.invalidateQueries({ queryKey: ['projects-without-po'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+  });
+};
+
+export const useUpdatePOProjectRemarks = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ poProjectId, remarks }: { poId: string; poProjectId: string; remarks: string | null }) =>
+      poApi.updatePOProjectRemarks(poProjectId, remarks),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders', variables.poId] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
   });
 };
@@ -112,7 +125,7 @@ export const useAssignPOMember = () => {
 export const useUpdatePOMember = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any; poId: string }) => poApi.updatePOMember(id, data),
+    mutationFn: ({ id, data }: { id: string; data: { actualMandays: number }; poId: string }) => poApi.updatePOMember(id, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['po-members', variables.poId] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders', variables.poId] });

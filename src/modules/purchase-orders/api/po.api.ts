@@ -3,21 +3,155 @@ import type { PurchaseOrder } from '../types';
 import { withAuditCreated, withAuditUpdated } from '@/shared/utils/audit';
 import { calculateProjectProgress } from '@/shared/lib/project-calculations';
 
-const PO_SELECT_QUERY = '*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name), project_activities(parent_id, mandays, progress_pct))), support_tickets(id, ticket_code, issue_title, status, hours_spent, mandays_spent, application:master_applications!left(name))';
+interface RawActivityRow {
+  parent_id: string | null;
+  mandays: number | string | null;
+  progress_pct: number | string | null;
+}
 
-const mapPO = (p: any): PurchaseOrder => {
-  const allocatedMandays = p.po_projects ? p.po_projects.reduce((sum: number, pop: any) => sum + Number(pop.allocated_mandays || 0), 0) : 0;
+interface RawPOProjectRow {
+  id: string;
+  po_id: string;
+  project_id: string;
+  allocated_mandays: number | string | null;
+  remarks: string | null;
+  projects?: {
+    id: string;
+    name?: string | null;
+    status?: string | null;
+    application?: { name?: string | null } | null;
+    master_projects?: { name?: string | null } | null;
+    project_activities?: RawActivityRow[] | null;
+  } | null;
+}
+
+interface RawSupportTicketRow {
+  id: string;
+  ticket_code: string;
+  issue_title: string;
+  status: string;
+  hours_spent: number | string | null;
+  mandays_spent: number | string | null;
+  application?: { name?: string | null } | null;
+}
+
+interface RawPurchaseOrderRow {
+  id: string;
+  po_number: string;
+  po_name: string;
+  company_id: string | null;
+  department_id: string | null;
+  customer: string;
+  description: string | null;
+  total_mandays: number | string | null;
+  total_amount: number | string | null;
+  start_date: string | null;
+  end_date: string | null;
+  remarks: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+  companies?: { id: string; code: string; name: string } | null;
+  departments?: { id: string; name: string } | null;
+  po_projects?: RawPOProjectRow[] | null;
+  support_tickets?: RawSupportTicketRow[] | null;
+}
+
+interface RawUnassignedProjectRow {
+  id: string;
+  name: string | null;
+  total_mandays: number | string | null;
+  application?: { name?: string | null } | Array<{ name?: string | null }> | null;
+}
+
+interface RawPOMemberRow {
+  id: string;
+  po_id: string;
+  project_member_id: string;
+  role_id: string;
+  actual_mandays: number | string | null;
+  actual_hours: number | string | null;
+  rate_per_manday: number | string | null;
+  total_cost: number | string | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_billable: boolean;
+  roles?: { id: string; code: string; name: string } | null;
+  project_members?: {
+    id: string;
+    members?: { id: string; full_name: string; email: string } | null;
+  } | null;
+}
+
+export interface UnassignedProjectOption {
+  id: string;
+  totalMandays: number;
+  project: {
+    name: string;
+  };
+}
+
+export interface POMemberSummary {
+  id: string;
+  poId: string;
+  projectMemberId: string;
+  roleId: string;
+  actualMandays: number;
+  actualHours: number;
+  ratePerManday: number;
+  totalCost: number;
+  startDate: string | null;
+  endDate: string | null;
+  isBillable: boolean;
+  role?: { id: string; code: string; name: string };
+  projectMember?: {
+    id: string;
+    member?: { id: string; fullName: string; email: string };
+  };
+}
+
+const PO_SELECT_QUERY =
+  '*, companies(*), departments(*), po_projects(*, projects(*, application:master_applications!left(name), project_activities(parent_id, mandays, progress_pct))), support_tickets(id, ticket_code, issue_title, status, hours_spent, mandays_spent, application:master_applications!left(name))';
+
+const SORT_COLUMN_MAP: Record<string, string> = {
+  poName: 'po_name',
+  poNumber: 'po_number',
+  totalMandays: 'total_mandays',
+  totalAmount: 'total_amount',
+};
+
+function resolveApplicationName(app: RawUnassignedProjectRow['application']): string | null {
+  if (!app) return null;
+  if (Array.isArray(app)) return app[0]?.name ?? null;
+  return app.name ?? null;
+}
+
+const mapPO = (p: RawPurchaseOrderRow): PurchaseOrder => {
+  const rawPoProjects = p.po_projects ?? [];
+  const allocatedMandays = rawPoProjects.reduce(
+    (sum, pop) => sum + Number(pop.allocated_mandays || 0),
+    0
+  );
   const totalMandays = Number(p.total_mandays || 0);
 
-  const poProjects = p.po_projects ? p.po_projects.map((pop: any) => {
-    const activities = pop.projects?.project_activities || [];
-    const rootActivities = activities.filter((a: any) => !a.parent_id);
+  const poProjects = rawPoProjects.map((pop) => {
+    const activities = pop.projects?.project_activities ?? [];
+    const rootActivities = activities.filter((a) => !a.parent_id);
     const targetActivities = rootActivities.length > 0 ? rootActivities : activities;
     const actualMandays = targetActivities.reduce(
-      (sum: number, act: any) => sum + Math.round(Number(act.mandays) || 0),
+      (sum, act) => sum + Math.round(Number(act.mandays) || 0),
       0
     );
-    const progressPct = calculateProjectProgress(targetActivities);
+    const progressPct = calculateProjectProgress(
+      targetActivities.map((a) => ({
+        parent_id: a.parent_id,
+        mandays: Number(a.mandays) || 0,
+        progress_pct: Number(a.progress_pct) || 0,
+      }))
+    );
 
     return {
       id: pop.id,
@@ -27,20 +161,26 @@ const mapPO = (p: any): PurchaseOrder => {
       actualMandays,
       progressPct,
       remarks: pop.remarks || '',
-      project: pop.projects ? {
-        id: pop.projects.id,
-        name: pop.projects.name,
-        status: pop.projects.status,
-        project: {
-          name: pop.projects.name || pop.projects.application?.name || pop.projects.master_projects?.name || ''
-        }
-      } : undefined
+      project: pop.projects
+        ? {
+            id: pop.projects.id,
+            name: pop.projects.name ?? undefined,
+            status: pop.projects.status ?? undefined,
+            project: {
+              name:
+                pop.projects.name ||
+                pop.projects.application?.name ||
+                pop.projects.master_projects?.name ||
+                '',
+            },
+          }
+        : undefined,
     };
-  }) : [];
+  });
 
-  const supportTickets = (p.support_tickets || []).map((t: any) => {
+  const supportTickets = (p.support_tickets ?? []).map((t) => {
     const hoursSpent = Number(t.hours_spent || 0);
-    const mandaysSpent = Number(t.mandays_spent || (hoursSpent / 8));
+    const mandaysSpent = Number(t.mandays_spent || hoursSpent / 8);
     return {
       id: t.id,
       ticketCode: t.ticket_code,
@@ -48,12 +188,14 @@ const mapPO = (p: any): PurchaseOrder => {
       status: t.status,
       hoursSpent,
       mandaysSpent: Number(mandaysSpent.toFixed(2)),
-      applicationName: t.application?.name || 'Tanpa Aplikasi',
+      applicationName: t.application?.name || 'No Application',
     };
   });
 
-  const usedProjectMandays = poProjects.reduce((sum: number, item: any) => sum + Number(item.actualMandays || 0), 0);
-  const usedSupportMandays = Number(supportTickets.reduce((sum: number, item: any) => sum + Number(item.mandaysSpent || 0), 0).toFixed(2));
+  const usedProjectMandays = poProjects.reduce((sum, item) => sum + Number(item.actualMandays || 0), 0);
+  const usedSupportMandays = Number(
+    supportTickets.reduce((sum, item) => sum + Number(item.mandaysSpent || 0), 0).toFixed(2)
+  );
   const usedMandays = Number((usedProjectMandays + usedSupportMandays).toFixed(2));
   const remainingUsedMandays = Number((totalMandays - usedMandays).toFixed(2));
 
@@ -63,11 +205,15 @@ const mapPO = (p: any): PurchaseOrder => {
     poName: p.po_name,
     companyId: p.company_id,
     departmentId: p.department_id,
-    company: p.companies ? { id: p.companies.id, code: p.companies.code, name: p.companies.name } : undefined,
-    department: p.departments ? { id: p.departments.id, name: p.departments.name } : undefined,
+    company: p.companies
+      ? { id: p.companies.id, code: p.companies.code, name: p.companies.name }
+      : undefined,
+    department: p.departments
+      ? { id: p.departments.id, name: p.departments.name }
+      : undefined,
     customer: p.companies?.name || p.customer,
     description: p.description || '',
-    totalMandays: totalMandays,
+    totalMandays,
     totalAmount: Number(p.total_amount || 0),
     startDate: p.start_date,
     endDate: p.end_date,
@@ -75,9 +221,10 @@ const mapPO = (p: any): PurchaseOrder => {
     isActive: p.is_active,
     createdAt: p.created_at,
     updatedAt: p.updated_at,
-    createdBy: p.created_by,
-    updatedBy: p.updated_by,
-    allocatedMandays: allocatedMandays,
+    deletedAt: p.deleted_at,
+    createdBy: p.created_by ?? undefined,
+    updatedBy: p.updated_by ?? undefined,
+    allocatedMandays,
     remainingMandays: totalMandays - allocatedMandays,
     usedMandays,
     usedProjectMandays,
@@ -85,11 +232,20 @@ const mapPO = (p: any): PurchaseOrder => {
     remainingUsedMandays,
     poProjects,
     supportTickets,
-  } as any;
+  };
 };
 
 export const poApi = {
-  getPurchaseOrders: async (params?: { page?: number; perPage?: number; sort?: string; search?: string; filter?: string }): Promise<{ data: PurchaseOrder[]; meta?: { total: number; page: number; perPage: number; totalPages: number } }> => {
+  getPurchaseOrders: async (params?: {
+    page?: number;
+    perPage?: number;
+    sort?: string;
+    search?: string;
+    filter?: string;
+  }): Promise<{
+    data: PurchaseOrder[];
+    meta?: { total: number; page: number; perPage: number; totalPages: number };
+  }> => {
     let query = supabase
       .from('purchase_orders')
       .select(PO_SELECT_QUERY, { count: 'exact' });
@@ -100,26 +256,31 @@ export const poApi = {
 
     if (params?.filter) {
       try {
-        const filters = JSON.parse(params.filter);
-        Object.entries(filters).forEach(([key, val]) => {
-          if (val !== undefined && val !== null && val !== '') {
-            if (key === 'poNumber') {
-              query = query.ilike('po_number', `%${val}%`);
-            } else if (key === 'poName') {
-              query = query.ilike('po_name', `%${val}%`);
-            } else if (key === 'companyId') {
-              query = query.eq('company_id', val);
-            } else if (key === 'departmentId') {
-              query = query.eq('department_id', val);
-            } else if (key === 'customer') {
-              query = query.ilike('customer', `%${val}%`);
-            } else if (key === 'totalMandays') {
-              query = query.eq('total_mandays', Number(val));
-            } else if (key === 'totalAmount') {
-              query = query.eq('total_amount', Number(val));
-            }
+        const filters = JSON.parse(params.filter) as Record<string, unknown>;
+        const ilikeMap: Record<string, string> = {
+          poNumber: 'po_number',
+          poName: 'po_name',
+          customer: 'customer',
+        };
+        const eqMap: Record<string, string> = {
+          companyId: 'company_id',
+          departmentId: 'department_id',
+        };
+        const numEqMap: Record<string, string> = {
+          totalMandays: 'total_mandays',
+          totalAmount: 'total_amount',
+        };
+
+        for (const [key, val] of Object.entries(filters)) {
+          if (val === undefined || val === null || val === '') continue;
+          if (ilikeMap[key]) {
+            query = query.ilike(ilikeMap[key], `%${String(val)}%`);
+          } else if (eqMap[key]) {
+            query = query.eq(eqMap[key], String(val));
+          } else if (numEqMap[key]) {
+            query = query.eq(numEqMap[key], Number(val));
           }
-        });
+        }
       } catch (e) {
         console.error('Error parsing filter params', e);
       }
@@ -127,8 +288,8 @@ export const poApi = {
 
     if (params?.sort) {
       const isDesc = params.sort.startsWith('-');
-      const col = isDesc ? params.sort.substring(1) : params.sort;
-      const dbCol = col === 'poName' ? 'po_name' : col === 'poNumber' ? 'po_number' : col === 'totalMandays' ? 'total_mandays' : col === 'totalAmount' ? 'total_amount' : col;
+      const col = isDesc ? params.sort.slice(1) : params.sort;
+      const dbCol = SORT_COLUMN_MAP[col] ?? col;
       query = query.order(dbCol, { ascending: !isDesc });
     } else {
       query = query.order('created_at', { ascending: false });
@@ -148,13 +309,13 @@ export const poApi = {
     const totalPages = Math.ceil(total / perPage);
 
     return {
-      data: (data || []).map(mapPO),
+      data: ((data ?? []) as unknown as RawPurchaseOrderRow[]).map(mapPO),
       meta: {
         total,
         page,
         perPage,
-        totalPages
-      }
+        totalPages,
+      },
     };
   },
 
@@ -166,10 +327,21 @@ export const poApi = {
       .single();
 
     if (error) throw error;
-    return mapPO(data);
+    return mapPO(data as unknown as RawPurchaseOrderRow);
   },
 
-  createPurchaseOrder: async (data: { poNumber?: string; poName: string; companyId?: string | null; departmentId?: string | null; customer?: string; totalMandays: number; totalAmount: number; description?: string; startDate?: string; endDate?: string }): Promise<PurchaseOrder> => {
+  createPurchaseOrder: async (data: {
+    poNumber?: string;
+    poName: string;
+    companyId?: string | null;
+    departmentId?: string | null;
+    customer?: string;
+    totalMandays: number;
+    totalAmount: number;
+    description?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<PurchaseOrder> => {
     let poNumber = data.poNumber || '';
     if (!poNumber) {
       const { data: latestPO } = await supabase
@@ -182,7 +354,9 @@ export const poApi = {
       if (latestPO && /^\d+$/.test(latestPO.po_number)) {
         poNumber = String(Number(latestPO.po_number) + 1);
       } else {
-        const countRes = await supabase.from('purchase_orders').select('id', { count: 'exact', head: true });
+        const countRes = await supabase
+          .from('purchase_orders')
+          .select('id', { count: 'exact', head: true });
         const count = countRes.count || 0;
         poNumber = String(4200000000 + count + 1);
       }
@@ -209,10 +383,24 @@ export const poApi = {
       .single();
 
     if (error) throw error;
-    return mapPO(newPo);
+    return mapPO(newPo as unknown as RawPurchaseOrderRow);
   },
 
-  updatePurchaseOrder: async (id: string, data: Partial<{ poNumber?: string; poName: string; companyId?: string | null; departmentId?: string | null; customer?: string; totalMandays: number; totalAmount: number; description?: string; startDate?: string; endDate?: string }>): Promise<PurchaseOrder> => {
+  updatePurchaseOrder: async (
+    id: string,
+    data: Partial<{
+      poNumber?: string;
+      poName: string;
+      companyId?: string | null;
+      departmentId?: string | null;
+      customer?: string;
+      totalMandays: number;
+      totalAmount: number;
+      description?: string;
+      startDate?: string;
+      endDate?: string;
+    }>
+  ): Promise<PurchaseOrder> => {
     const payload = await withAuditUpdated({
       po_number: data.poNumber,
       po_name: data.poName,
@@ -234,27 +422,47 @@ export const poApi = {
       .single();
 
     if (error) throw error;
-    return mapPO(updatedPo);
+    return mapPO(updatedPo as unknown as RawPurchaseOrderRow);
   },
 
   deletePurchaseOrder: async (id: string): Promise<void> => {
-    const { error } = await supabase
-      .from('purchase_orders')
-      .delete()
-      .eq('id', id);
-
+    const { error } = await supabase.from('purchase_orders').delete().eq('id', id);
     if (error) throw error;
   },
 
-  addProjectToPO: async (poId: string, data: { projectId: string; allocatedMandays: number; remarks?: string }): Promise<void> => {
+  addProjectToPO: async (
+    poId: string,
+    data: { projectId: string; allocatedMandays: number; remarks?: string }
+  ): Promise<void> => {
+    const trimmedRemarks = data.remarks?.trim() || null;
+    const payload = await withAuditCreated({
+      po_id: poId,
+      project_id: data.projectId,
+      allocated_mandays: data.allocatedMandays,
+      remarks: trimmedRemarks,
+    });
+
+    const { error } = await supabase.from('po_projects').insert(payload);
+    if (error) throw error;
+
+    if (trimmedRemarks) {
+      await supabase
+        .from('projects')
+        .update({ remarks: trimmedRemarks })
+        .eq('id', data.projectId);
+    }
+  },
+
+  updatePOProjectRemarks: async (poProjectId: string, remarks: string | null): Promise<void> => {
+    const trimmedRemarks = remarks?.trim() || null;
+    const payload = await withAuditUpdated({
+      remarks: trimmedRemarks,
+    });
+
     const { error } = await supabase
       .from('po_projects')
-      .insert({
-        po_id: poId,
-        project_id: data.projectId,
-        allocated_mandays: data.allocatedMandays,
-        remarks: data.remarks,
-      });
+      .update(payload)
+      .eq('id', poProjectId);
 
     if (error) throw error;
   },
@@ -276,10 +484,12 @@ export const poApi = {
       .eq('project_id', projectId);
 
     if (error) throw error;
-    return (data || []).map((pop: any) => mapPO(pop.purchase_orders));
+    return ((data ?? []) as unknown as Array<{ purchase_orders: RawPurchaseOrderRow }>).map((pop) =>
+      mapPO(pop.purchase_orders)
+    );
   },
 
-  getProjectsWithoutPO: async (): Promise<any[]> => {
+  getProjectsWithoutPO: async (): Promise<UnassignedProjectOption[]> => {
     const { data: allProjects, error: err1 } = await supabase
       .from('projects')
       .select('id, name, total_mandays, application:master_applications!left(name)');
@@ -291,27 +501,27 @@ export const poApi = {
     if (err1) throw err1;
     if (err2) throw err2;
 
-    const assignedIds = new Set((assignedProjects || []).map(ap => ap.project_id));
+    const assignedIds = new Set((assignedProjects ?? []).map((ap) => ap.project_id));
 
-    return (allProjects || [])
-      .filter(p => !assignedIds.has(p.id))
-      .map(p => ({
+    return ((allProjects ?? []) as unknown as RawUnassignedProjectRow[])
+      .filter((p) => !assignedIds.has(p.id))
+      .map((p) => ({
         id: p.id,
         totalMandays: Number(p.total_mandays || 0),
         project: {
-          name: p.name || (Array.isArray((p as any).application) ? (p as any).application[0]?.name : (p as any).application?.name) || 'Unnamed Project'
-        }
+          name: p.name || resolveApplicationName(p.application) || 'Unnamed Project',
+        },
       }));
   },
 
-  getPOMembers: async (poId: string): Promise<any[]> => {
+  getPOMembers: async (poId: string): Promise<POMemberSummary[]> => {
     const { data, error } = await supabase
       .from('po_members')
       .select('*, project_members(*, members(*)), roles(*)')
       .eq('po_id', poId);
 
     if (error) throw error;
-    return (data || []).map((m: any) => ({
+    return ((data ?? []) as unknown as RawPOMemberRow[]).map((m) => ({
       id: m.id,
       poId: m.po_id,
       projectMemberId: m.project_member_id,
@@ -323,26 +533,38 @@ export const poApi = {
       startDate: m.start_date,
       endDate: m.end_date,
       isBillable: m.is_billable,
-      role: m.roles ? {
-        id: m.roles.id,
-        code: m.roles.code,
-        name: m.roles.name,
-      } : undefined,
-      projectMember: m.project_members ? {
-        id: m.project_members.id,
-        member: m.project_members.members ? {
-          id: m.project_members.members.id,
-          fullName: m.project_members.members.full_name,
-          email: m.project_members.members.email,
-        } : undefined
-      } : undefined,
+      role: m.roles
+        ? {
+            id: m.roles.id,
+            code: m.roles.code,
+            name: m.roles.name,
+          }
+        : undefined,
+      projectMember: m.project_members
+        ? {
+            id: m.project_members.id,
+            member: m.project_members.members
+              ? {
+                  id: m.project_members.members.id,
+                  fullName: m.project_members.members.full_name,
+                  email: m.project_members.members.email,
+                }
+              : undefined,
+          }
+        : undefined,
     }));
   },
 
-  assignPOMember: async (data: { poId: string; projectMemberId: string; roleId: string; actualMandays?: number; actualHours?: number }): Promise<any> => {
+  assignPOMember: async (data: {
+    poId: string;
+    projectMemberId: string;
+    roleId: string;
+    actualMandays?: number;
+    actualHours?: number;
+  }): Promise<unknown> => {
     const ratePerManday = 0;
     const actualMandays = data.actualMandays || 0;
-    const actualHours = data.actualHours || (actualMandays * 8);
+    const actualHours = data.actualHours || actualMandays * 8;
     const totalCost = actualMandays * ratePerManday;
 
     const { data: newMember, error } = await supabase
@@ -364,7 +586,7 @@ export const poApi = {
     return newMember;
   },
 
-  updatePOMember: async (id: string, data: { actualMandays: number }): Promise<any> => {
+  updatePOMember: async (id: string, data: { actualMandays: number }): Promise<unknown> => {
     const { data: existing } = await supabase
       .from('po_members')
       .select('*')
@@ -393,11 +615,7 @@ export const poApi = {
   },
 
   removePOMember: async (id: string): Promise<void> => {
-    const { error } = await supabase
-      .from('po_members')
-      .delete()
-      .eq('id', id);
-
+    const { error } = await supabase.from('po_members').delete().eq('id', id);
     if (error) throw error;
-  }
+  },
 };

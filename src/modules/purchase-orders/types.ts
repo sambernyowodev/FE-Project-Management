@@ -1,6 +1,7 @@
 import type { Entity } from '@/shared/lib/api-helpers';
 
-export type PurchaseOrder = Entity<'PurchaseOrderResponseDto'> & {
+export type PurchaseOrder = Omit<Entity<'PurchaseOrderResponseDto'>, 'status'> & {
+  status?: string;
   companyId?: string | null;
   departmentId?: string | null;
   company?: {

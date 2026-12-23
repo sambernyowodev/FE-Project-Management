@@ -199,7 +199,7 @@ export function DashboardPage() {
   }, [filteredProjects, selectedYear]);
 
   const getStatusColor = (status: string) => {
-    const s = status.toUpperCase().replace(/\s+/g, '_');
+    const s = status.toUpperCase().replaceAll(/\s+/g, '_');
     if (s === 'IN_PROGRESS' || s === 'IN PROGRESS') return '#f97316';
     if (s === 'CLOSED') return '#22c55e';
     if (s === 'UAT') return '#1e40af';
@@ -393,8 +393,8 @@ export function DashboardPage() {
                   itemStyle={{ color: 'var(--color-on-background)', fontWeight: 600, fontSize: 12 }}
                 />
                 <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                  {barData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={getStatusColor(entry.name)} />
+                  {barData.map((entry) => (
+                    <Cell key={entry.name} fill={getStatusColor(entry.name)} />
                   ))}
                 </Bar>
               </BarChart>
@@ -420,8 +420,8 @@ export function DashboardPage() {
                   dataKey="value"
                   stroke="none"
                 >
-                  {pieData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  {pieData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
                   ))}
                 </Pie>
                 <Tooltip

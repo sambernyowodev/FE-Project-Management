@@ -76,7 +76,7 @@ export function MasterApplicationFormPage() {
             navigate('/master/applications');
           },
           onError: (err: any) => {
-            setError(err?.message || 'Gagal memperbarui master aplikasi');
+            setError(err?.message || 'Gagal memperbarui aplikasi');
           },
         }
       );
@@ -86,7 +86,7 @@ export function MasterApplicationFormPage() {
           navigate('/master/applications');
         },
         onError: (err: any) => {
-          setError(err?.message || 'Gagal membuat master aplikasi');
+          setError(err?.message || 'Gagal membuat aplikasi');
         },
       });
     }
@@ -104,7 +104,7 @@ export function MasterApplicationFormPage() {
       },
       onError: (err: any) => {
         setIsDeleteDialogOpen(false);
-        setError(err?.message || 'Gagal menghapus master aplikasi. Pastikan aplikasi tidak digunakan di project yang aktif.');
+        setError(err?.message || 'Gagal menghapus aplikasi. Pastikan aplikasi tidak digunakan di project yang aktif.');
       }
     });
   };
@@ -132,7 +132,7 @@ export function MasterApplicationFormPage() {
           </button>
           <div>
             <h1 className="text-3xl font-bold text-on-background mb-1">
-              {isEditing ? 'Edit Master Aplikasi' : 'Tambah Master Aplikasi Baru'}
+              {isEditing ? 'Edit Aplikasi' : 'Tambah Aplikasi Baru'}
             </h1>
             <p className="text-secondary text-sm">
               {isEditing
@@ -280,8 +280,8 @@ export function MasterApplicationFormPage() {
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={isDeleteDialogOpen}
-        title="Hapus Master Aplikasi"
-        message={`Apakah Anda yakin ingin menghapus master aplikasi "${application?.name || ''}"? Tindakan ini tidak dapat dibatalkan jika ada project yang terkait.`}
+        title="Hapus Aplikasi"
+        message={`Apakah Anda yakin ingin menghapus aplikasi "${application?.name || ''}"? Tindakan ini tidak dapat dibatalkan jika ada project yang terkait.`}
         confirmText="Hapus Aplikasi"
         cancelText="Batal"
         variant="danger"

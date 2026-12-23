@@ -189,7 +189,7 @@ export function ProjectListPage() {
     },
     {
       id: 'applicationId',
-      header: 'Master Aplikasi',
+      header: 'Nama Aplikasi',
       accessorKey: 'applicationId',
       meta: {
         filterOptions: applicationFilterOptions,

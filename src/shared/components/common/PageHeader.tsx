@@ -26,7 +26,7 @@ export function PageHeader({
   actions,
   badge,
   className,
-}: PageHeaderProps) {
+}: Readonly<PageHeaderProps>) {
   const navigate = useNavigate();
 
   return (

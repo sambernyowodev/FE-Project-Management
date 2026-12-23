@@ -8,6 +8,8 @@ export type StatCardVariant = 'surface' | 'tinted';
 interface StatCardProps {
   label: string;
   value: ReactNode;
+  valueClassName?: string;
+  valueTitle?: string;
   unit?: string;
   subtitle?: ReactNode;
   footer?: ReactNode;
@@ -139,6 +141,8 @@ const tintedToneStyles: Record<StatCardTone, { container: string; label: string;
 export function StatCard({
   label,
   value,
+  valueClassName,
+  valueTitle,
   unit,
   subtitle,
   footer,
@@ -147,7 +151,7 @@ export function StatCard({
   variant = 'surface',
   accentStrip = 'none',
   className,
-}: StatCardProps) {
+}: Readonly<StatCardProps>) {
   if (variant === 'tinted') {
     const styles = tintedToneStyles[tone];
     return (
@@ -165,16 +169,19 @@ export function StatCard({
           <div className={cn('absolute top-0 right-0 w-1.5 h-full opacity-85', styles.strip)} />
         )}
         <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-col min-w-0">
+          <div className="flex flex-col min-w-0 flex-1">
             <span className={cn('text-xs font-bold uppercase tracking-wider', styles.label)}>
               {label}
             </span>
-            <div className="flex items-baseline gap-1.5 mt-1">
-              <span className={cn('text-2xl font-black tracking-tight', styles.value)}>
+            <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
+              <span
+                title={valueTitle}
+                className={cn('text-2xl font-black tracking-tight break-words min-w-0', styles.value, valueClassName)}
+              >
                 {value}
               </span>
               {unit && (
-                <span className={cn('text-[11px] font-semibold', styles.unit)}>
+                <span className={cn('text-[11px] font-semibold shrink-0', styles.unit)}>
                   {unit}
                 </span>
               )}
@@ -219,16 +226,19 @@ export function StatCard({
         <div className={cn('absolute top-0 right-0 w-2 h-full', styles.strip)} />
       )}
       <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-col min-w-0">
+        <div className="flex flex-col min-w-0 flex-1">
           <span className={cn('text-xs font-bold uppercase tracking-wider', styles.label)}>
             {label}
           </span>
-          <div className="flex items-baseline gap-1.5 mt-1">
-            <span className={cn('text-2xl font-black tracking-tight', styles.value)}>
+          <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
+            <span
+              title={valueTitle}
+              className={cn('text-2xl font-black tracking-tight break-words min-w-0', styles.value, valueClassName)}
+            >
               {value}
             </span>
             {unit && (
-              <span className="text-[11px] font-semibold text-secondary">
+              <span className="text-[11px] font-semibold text-secondary shrink-0">
                 {unit}
               </span>
             )}

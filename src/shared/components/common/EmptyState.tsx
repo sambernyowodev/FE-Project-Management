@@ -17,7 +17,7 @@ export function EmptyState({
   description = 'Try adjusting your search keywords or filter criteria.',
   action,
   className,
-}: EmptyStateProps) {
+}: Readonly<EmptyStateProps>) {
   return (
     <div
       className={cn(
@@ -41,7 +41,7 @@ interface LoadingStateProps {
 export function LoadingState({
   message = 'Loading data...',
   className,
-}: LoadingStateProps) {
+}: Readonly<LoadingStateProps>) {
   return (
     <div
       className={cn(
