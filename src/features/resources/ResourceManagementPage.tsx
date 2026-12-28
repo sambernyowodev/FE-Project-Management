@@ -299,9 +299,8 @@ export function ResourceManagementPage() {
                                 key={p.id}
                                 className="w-full p-2 rounded-lg bg-surface border border-outline-variant flex items-center justify-between gap-2 text-[11px] hover:border-primary/30 transition-colors shadow-2xs"
                               >
-                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                  <span className="font-mono font-bold text-primary shrink-0">{p.projectCode}</span>
-                                  <span className="text-on-background font-medium truncate" title={p.projectName}>{p.projectName}</span>
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-on-background font-medium break-words" title={p.projectName}>{p.projectName}</span>
                                 </div>
                                 <div className="shrink-0">
                                   <StatusBadge status={p.status || 'PLANNING'} className="text-[10px] px-2 py-0.5" />
@@ -323,9 +322,8 @@ export function ResourceManagementPage() {
                                 key={s.id}
                                 className="w-full p-2 rounded-lg bg-surface border border-purple-500/20 flex items-center justify-between gap-2 text-[11px] hover:border-purple-500/40 transition-colors shadow-2xs"
                               >
-                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                  <span className="font-mono font-bold text-purple-600 dark:text-purple-400 shrink-0">{s.ticketCode}</span>
-                                  <span className="text-on-background font-medium truncate" title={s.issueTitle}>{s.issueTitle}</span>
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-on-background font-medium break-words" title={s.issueTitle}>{s.issueTitle}</span>
                                 </div>
                                 <div className="shrink-0">
                                   <StatusBadge status={s.status || 'OPEN'} className="text-[10px] px-2 py-0.5" />

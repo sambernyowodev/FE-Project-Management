@@ -290,7 +290,7 @@ export function SupportTimelinePage() {
 
                         {/* Status */}
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider ${assignee.status === 'DONE'
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider ${assignee.status === 'CLOSED' || assignee.status === 'DONE'
                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                             : assignee.status === 'IN PROGRESS'
                               ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25'

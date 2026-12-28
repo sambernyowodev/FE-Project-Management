@@ -49,7 +49,7 @@ CREATE TYPE public.support_ticket_status AS ENUM (
   'DEV DONE',
   'SIT DONE',
   'UAT DONE',
-  'DONE',
+  'CLOSED',
   'ON HOLD',
   'CANCELLED'
 );
@@ -57,8 +57,9 @@ CREATE TYPE public.support_ticket_status AS ENUM (
 CREATE TYPE public.support_ticket_detail_status AS ENUM (
   'OPEN',
   'IN PROGRESS',
-  'DONE',
-  'ON HOLD'
+  'CLOSED',
+  'ON HOLD',
+  'CANCELLED'
 );
 
 -- ============================================================================
@@ -400,12 +401,41 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
   notes TEXT,
   update_date DATE,
   is_active BOOLEAN DEFAULT TRUE NOT NULL,
+  support_category VARCHAR(30) DEFAULT 'GENERAL' NOT NULL,
+  reported_at TIMESTAMPTZ,
+  response_at TIMESTAMPTZ,
+  resolved_at TIMESTAMPTZ,
+  severity VARCHAR(30),
+  activity_category VARCHAR(100),
+  request_type VARCHAR(100),
+  root_cause VARCHAR(255),
+  sla_status VARCHAR(50),
+  feature_module VARCHAR(500),
+  case_type VARCHAR(255),
+  ref_number VARCHAR(100),
+  requester_initial VARCHAR(100),
+  response_method VARCHAR(100),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   deleted_at TIMESTAMP WITH TIME ZONE,
   created_by UUID REFERENCES auth.users(id),
   updated_by UUID REFERENCES auth.users(id)
 );
+
+COMMENT ON COLUMN public.support_tickets.support_category IS 'Support ticket format category: GENERAL (legacy), WFC, MOANA, or HUM.';
+COMMENT ON COLUMN public.support_tickets.reported_at IS 'Report timestamp (date for WFC, date+time for Moana).';
+COMMENT ON COLUMN public.support_tickets.response_at IS 'First response timestamp for SLA tracking (WFC/Moana).';
+COMMENT ON COLUMN public.support_tickets.resolved_at IS 'Resolution and fixing timestamp (WFC/Moana).';
+COMMENT ON COLUMN public.support_tickets.severity IS 'SLA severity level: Critical, High, Medium, or Low.';
+COMMENT ON COLUMN public.support_tickets.activity_category IS 'WFC or Moana activity category.';
+COMMENT ON COLUMN public.support_tickets.request_type IS 'WFC request type: Service Request, Trouble, Availability Check.';
+COMMENT ON COLUMN public.support_tickets.root_cause IS 'Root cause classification or custom note (WFC/Moana).';
+COMMENT ON COLUMN public.support_tickets.sla_status IS 'SLA status: Achieved, Not Achieved, On Progress, or Closed.';
+COMMENT ON COLUMN public.support_tickets.feature_module IS 'Feature or module names impacted (Moana).';
+COMMENT ON COLUMN public.support_tickets.case_type IS 'Case type classification (HUM).';
+COMMENT ON COLUMN public.support_tickets.ref_number IS 'Reference number / severity ref # (HUM).';
+COMMENT ON COLUMN public.support_tickets.requester_initial IS 'Requester or consultant initial (HUM).';
+COMMENT ON COLUMN public.support_tickets.response_method IS 'Response delivery method e.g. Remote, Onsite (HUM).';
 
 -- 4.5 Support Ticket Assignees
 CREATE TABLE IF NOT EXISTS public.support_ticket_assignees (
@@ -450,6 +480,9 @@ CREATE INDEX IF NOT EXISTS idx_support_tickets_po ON public.support_tickets(po_i
 CREATE INDEX IF NOT EXISTS idx_support_tickets_company ON public.support_tickets(company_id);
 CREATE INDEX IF NOT EXISTS idx_support_tickets_department ON public.support_tickets(department_id);
 CREATE INDEX IF NOT EXISTS idx_support_tickets_business_owner ON public.support_tickets(business_owner_id);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_category ON public.support_tickets(support_category);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_severity ON public.support_tickets(severity) WHERE severity IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_support_tickets_po_null ON public.support_tickets(created_at DESC) WHERE po_id IS NULL;
 
 -- ============================================================================
 -- 6. Row Level Security (RLS)
@@ -734,6 +767,50 @@ CREATE TRIGGER trg_sync_project_activity_parent_metrics
   ON public.project_activities
   FOR EACH ROW
   EXECUTE FUNCTION public.trg_sync_project_activity_parent_metrics();
+
+-- 7.5 Auto-sync Support Ticket Effort from Assignees
+CREATE OR REPLACE FUNCTION public.update_ticket_effort()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_ticket_id UUID;
+  v_total_hours DECIMAL(10, 2);
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.support_ticket_id IS DISTINCT FROM NEW.support_ticket_id THEN
+    SELECT COALESCE(SUM(hours_spent), 0)
+    INTO v_total_hours
+    FROM public.support_ticket_assignees
+    WHERE support_ticket_id = OLD.support_ticket_id;
+
+    UPDATE public.support_tickets
+    SET
+      hours_spent = v_total_hours,
+      mandays_spent = ROUND(v_total_hours / 8.0, 2)
+    WHERE id = OLD.support_ticket_id;
+  END IF;
+
+  v_ticket_id := COALESCE(NEW.support_ticket_id, OLD.support_ticket_id);
+
+  SELECT COALESCE(SUM(hours_spent), 0)
+  INTO v_total_hours
+  FROM public.support_ticket_assignees
+  WHERE support_ticket_id = v_ticket_id;
+
+  UPDATE public.support_tickets
+  SET
+    hours_spent = v_total_hours,
+    mandays_spent = ROUND(v_total_hours / 8.0, 2)
+  WHERE id = v_ticket_id;
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_sync_ticket_effort ON public.support_ticket_assignees;
+CREATE TRIGGER trg_sync_ticket_effort
+  AFTER INSERT OR UPDATE OF hours_spent, support_ticket_id OR DELETE
+  ON public.support_ticket_assignees
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_ticket_effort();
 
 -- ============================================================================
 -- 8. Seed Data (Indonesian National Holidays 2025 - 2027)

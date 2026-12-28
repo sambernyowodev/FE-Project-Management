@@ -1,10 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2, Users, TicketCheck } from 'lucide-react';
 import {
+  ChevronDown,
+  Edit,
+  FileSpreadsheet,
+  Loader2,
+  TicketCheck,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import {
+  useDeleteSupportTicket,
   useGetSupportTickets,
-  useDeleteSupportTicket
 } from '@/modules/support/hooks/useSupportTickets';
+import { supportApi } from '@/modules/support/api/support.api';
+import {
+  exportSupportTicketsToExcel,
+  type SupportExcelExportMode,
+} from '@/modules/support/utils/supportExcelExporter';
+import { getSupportCategoryMeta } from '@/modules/support/utils';
+import {
+  GENERAL_CATEGORY_META,
+  SUPPORT_CATEGORY_OPTIONS,
+} from '@/modules/support/constants';
 import { useGetPurchaseOrders } from '@/modules/purchase-orders/hooks/usePurchaseOrders';
 import { useGetMasterProjects } from '@/modules/master/projects/hooks/useMasterProjects';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
@@ -12,19 +30,97 @@ import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
 import { PageHeader } from '@/shared/components/common/PageHeader';
 import DataTable, { type ColumnDef } from '@/shared/components/DataTable';
 import type { SupportTicket } from '@/modules/support/types';
-import type { SortingState, ColumnFiltersState } from '@tanstack/react-table';
+import type { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { SupportTicketStatus } from '@/shared/constants/enums';
 import { formatDate } from '@/shared/lib/formatter';
+import { cn } from '@/shared/lib/utils';
+
+const CATEGORY_FILTER_OPTIONS = [
+  ...SUPPORT_CATEGORY_OPTIONS.map((c) => ({ label: c.shortLabel, value: c.value })),
+  { label: GENERAL_CATEGORY_META.shortLabel, value: GENERAL_CATEGORY_META.value },
+];
+
+const EXPORT_MENU_ITEMS: Array<{ mode: SupportExcelExportMode; label: string; description: string }> = [
+  { mode: 'WFC', label: 'Export WFC (.xlsx)', description: 'Format WFC + SLA Reference + Summary' },
+  { mode: 'MOANA', label: 'Export Moana (.xlsx)', description: 'Format Moana (DateTime & Feature)' },
+  { mode: 'HUM', label: 'Export HUM (.xlsx)', description: 'Format HUM (Case Type & Method)' },
+  { mode: 'ALL', label: 'Export Semua Kategori', description: '1 file Excel Multi-Sheet' },
+];
+
+interface ExportExcelMenuProps {
+  isExporting: boolean;
+  onExport: (mode: SupportExcelExportMode) => void;
+}
+
+function ExportExcelMenu({ isExporting, onExport }: Readonly<ExportExcelMenuProps>) {
+  const [isOpen, setIsOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={menuRef}>
+      <button
+        type="button"
+        disabled={isExporting}
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="inline-flex items-center gap-1.5 px-3 py-2 border border-emerald-600/30 bg-emerald-600/10 text-emerald-800 dark:text-emerald-300 rounded-lg hover:bg-emerald-600/15 transition-all text-xs font-bold shadow-sm disabled:opacity-60 cursor-pointer"
+        title="Export Excel per kategori"
+      >
+        {isExporting ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <FileSpreadsheet className="w-3.5 h-3.5" />
+        )}
+        <span>Export Excel</span>
+        <ChevronDown className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 z-50 mt-1.5 w-64 rounded-xl border border-outline-variant bg-surface-container-lowest shadow-lg p-1.5 flex flex-col gap-0.5">
+          {EXPORT_MENU_ITEMS.map((item) => (
+            <button
+              key={item.mode}
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                onExport(item.mode);
+              }}
+              className="w-full px-3 py-2 text-left rounded-lg hover:bg-surface-container-low transition-colors cursor-pointer"
+            >
+              <span className="block text-xs font-bold text-on-background">{item.label}</span>
+              <span className="block text-[11px] text-secondary">{item.description}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SupportListPage() {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<string | undefined>(undefined);
-  const [filters, setFilters] = useState<Record<string, any>>({});
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [deletingTicket, setDeletingTicket] = useState<{ id: string; code: string } | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const filterString = Object.keys(filters).length > 0 ? JSON.stringify(filters) : undefined;
+  const filterObject: Record<string, unknown> = {};
+  for (const f of columnFilters) {
+    filterObject[f.id] = f.value;
+  }
+  const filterString = Object.keys(filterObject).length > 0 ? JSON.stringify(filterObject) : undefined;
 
   const { data, isLoading, refetch } = useGetSupportTickets({
     page: currentPage,
@@ -34,21 +130,24 @@ export function SupportListPage() {
     filter: filterString,
   });
 
-  const { data: poData } = useGetPurchaseOrders({ perPage: 100 });
+  const { data: poData } = useGetPurchaseOrders({ perPage: 200 });
   const purchaseOrders = poData?.data || [];
 
   const { data: masterAppsData } = useGetMasterProjects({ perPage: 1000 });
   const masterApps = masterAppsData?.data || [];
 
-  const poFilterOptions = purchaseOrders.map(po => ({
-    label: po.poNumber || '-',
-    value: po.id,
-  }));
+  const poFilterOptions = [
+    { label: 'Tanpa PO (PO Kosong)', value: 'null' },
+    { label: 'Sudah Ada PO', value: 'not_null' },
+    ...purchaseOrders.map((po) => ({
+      label: po.poNumber || '-',
+      value: po.id,
+    })),
+  ];
 
   const appFilterOptions = [
-    { label: 'All Applications', value: '' },
     { label: 'No Application', value: 'null' },
-    ...masterApps.map(app => ({
+    ...masterApps.map((app) => ({
       label: app.name,
       value: app.id,
     })),
@@ -58,6 +157,18 @@ export function SupportListPage() {
 
   const tickets = data?.data || [];
   const totalItems = data?.meta?.total || 0;
+
+  const activeCategoryFilter = (filterObject.supportCategory as string) || '';
+  const isEmptyPoFilterActive = filterObject.poId === 'null';
+
+  const setQuickFilter = (id: string, value: string | undefined) => {
+    setColumnFilters((prev) => {
+      const rest = prev.filter((item) => item.id !== id);
+      if (!value) return rest;
+      return [...rest, { id, value }];
+    });
+    setCurrentPage(1);
+  };
 
   const handleSortChange = (sortingState: SortingState) => {
     if (sortingState.length > 0) {
@@ -69,11 +180,32 @@ export function SupportListPage() {
   };
 
   const handleFilterChange = (filterState: ColumnFiltersState) => {
-    const nextFilters: Record<string, any> = {};
-    filterState.forEach(f => {
-      nextFilters[f.id] = f.value;
-    });
-    setFilters(nextFilters);
+    setColumnFilters(filterState);
+    setCurrentPage(1);
+  };
+
+  const handleExportExcel = async (mode: SupportExcelExportMode) => {
+    setExportNotice(null);
+    setIsExporting(true);
+    try {
+      const exportRows = await supportApi.getTicketsForExport({
+        sort,
+        search,
+        filter: filterString,
+        category: mode,
+      });
+
+      const { filename, count } = exportSupportTicketsToExcel(exportRows, mode);
+      setExportNotice({
+        type: 'success',
+        message: `Berhasil export ${count} tiket ke ${filename}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal export file Excel.';
+      setExportNotice({ type: 'error', message });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleConfirmDelete = () => {
@@ -81,15 +213,15 @@ export function SupportListPage() {
     deleteMutation.mutate(deletingTicket.id, {
       onSuccess: () => {
         setDeletingTicket(null);
-        refetch();
+        void refetch();
       },
       onError: () => {
         setDeletingTicket(null);
-      }
+      },
     });
   };
 
-  const columns: ColumnDef<SupportTicket, any>[] = [
+  const columns: ColumnDef<SupportTicket, unknown>[] = [
     {
       id: 'ticketCode',
       header: 'Ticket Code',
@@ -99,19 +231,44 @@ export function SupportListPage() {
       ),
     },
     {
+      id: 'supportCategory',
+      header: 'Kategori',
+      accessorKey: 'supportCategory',
+      meta: {
+        filterOptions: CATEGORY_FILTER_OPTIONS,
+      },
+      cell: ({ row }) => {
+        const meta = getSupportCategoryMeta(row.original.supportCategory);
+        return (
+          <span
+            className={cn(
+              'px-2 py-0.5 rounded-full text-[10px] font-bold border inline-flex items-center uppercase whitespace-nowrap',
+              meta.badgeClass
+            )}
+          >
+            {meta.shortLabel}
+          </span>
+        );
+      },
+    },
+    {
       id: 'applicationId',
       header: 'Nama Aplikasi',
       accessorKey: 'projectName',
       meta: {
         filterOptions: appFilterOptions,
       },
-      cell: ({ row }) => (
-        row.original.application?.name || row.original.projectName ? (
-          <span className="font-semibold text-on-background">{row.original.application?.name || row.original.projectName}</span>
-        ) : (
-          <span className="text-xs italic text-secondary bg-surface-container-low px-2 py-0.5 rounded">Tanpa Aplikasi</span>
-        )
-      ),
+      cell: ({ row }) => {
+        const appName = row.original.application?.name || row.original.projectName;
+        if (appName) {
+          return <span className="font-semibold text-on-background">{appName}</span>;
+        }
+        return (
+          <span className="text-xs italic text-secondary bg-surface-container-low px-2 py-0.5 rounded">
+            Tanpa Aplikasi
+          </span>
+        );
+      },
     },
     {
       id: 'poId',
@@ -120,9 +277,14 @@ export function SupportListPage() {
       meta: {
         filterOptions: poFilterOptions,
       },
-      cell: ({ row }) => (
-        <span className="font-semibold text-secondary">{row.original.poNumber || '-'}</span>
-      ),
+      cell: ({ row }) =>
+        row.original.poNumber ? (
+          <span className="font-semibold text-secondary">{row.original.poNumber}</span>
+        ) : (
+          <span className="text-[11px] italic text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
+            PO Kosong
+          </span>
+        ),
     },
     {
       id: 'startDate',
@@ -142,9 +304,7 @@ export function SupportListPage() {
       meta: { className: 'text-right' },
       cell: ({ row }) => {
         const hours = Number(row.original.hoursSpent || 0);
-        return (
-          <span className="font-mono text-xs text-secondary">{hours.toFixed(1)} hrs</span>
-        );
+        return <span className="font-mono text-xs text-secondary">{hours.toFixed(1)} hrs</span>;
       },
     },
     {
@@ -155,11 +315,8 @@ export function SupportListPage() {
         filterOptions: [
           { label: 'Open', value: SupportTicketStatus.OPEN },
           { label: 'In Progress', value: SupportTicketStatus.IN_PROGRESS },
-          { label: 'Dev Done', value: SupportTicketStatus.DEV_DONE },
-          { label: 'SIT Done', value: SupportTicketStatus.SIT_DONE },
-          { label: 'UAT Done', value: SupportTicketStatus.UAT_DONE },
-          { label: 'Done', value: SupportTicketStatus.DONE },
           { label: 'On Hold', value: SupportTicketStatus.ON_HOLD },
+          { label: 'Closed', value: SupportTicketStatus.CLOSED },
           { label: 'Cancelled', value: SupportTicketStatus.CANCELLED },
         ],
       },
@@ -192,7 +349,9 @@ export function SupportListPage() {
           </button>
           <button
             type="button"
-            onClick={() => setDeletingTicket({ id: row.original.id, code: row.original.ticketCode })}
+            onClick={() =>
+              setDeletingTicket({ id: row.original.id, code: row.original.ticketCode })
+            }
             className="p-1.5 bg-surface border border-outline-variant hover:border-error/40 hover:bg-error/5 rounded-lg text-error transition-all shadow-2xs cursor-pointer"
             title="Delete Ticket"
           >
@@ -204,12 +363,86 @@ export function SupportListPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6 w-full pb-12">
+    <div className="flex flex-col gap-5 w-full pb-12">
       <PageHeader
         title="Support Tickets"
-        description="Manage client issues, assignees, and track support hours."
+        description="Manage client issues across WFC, Moana, and HUM categories, track hours, and export Excel reports."
         icon={TicketCheck}
       />
+
+      {/* Quick Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setQuickFilter('supportCategory', undefined)}
+          className={cn(
+            'px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer',
+            !activeCategoryFilter
+              ? 'bg-primary text-on-primary border-primary'
+              : 'bg-surface border-outline-variant text-secondary hover:text-on-background'
+          )}
+        >
+          Semua Kategori
+        </button>
+        {SUPPORT_CATEGORY_OPTIONS.map((cat) => {
+          const isActive = activeCategoryFilter === cat.value;
+          return (
+            <button
+              key={cat.value}
+              type="button"
+              onClick={() =>
+                setQuickFilter('supportCategory', isActive ? undefined : cat.value)
+              }
+              className={cn(
+                'px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer',
+                isActive
+                  ? cat.badgeClass
+                  : 'bg-surface border-outline-variant text-secondary hover:text-on-background'
+              )}
+            >
+              {cat.shortLabel}
+            </button>
+          );
+        })}
+
+        <span className="h-5 w-px bg-outline-variant mx-1 hidden sm:inline-block" />
+
+        <button
+          type="button"
+          onClick={() =>
+            setQuickFilter('poId', isEmptyPoFilterActive ? undefined : 'null')
+          }
+          className={cn(
+            'px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer',
+            isEmptyPoFilterActive
+              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40'
+              : 'bg-surface border-outline-variant text-secondary hover:text-on-background'
+          )}
+        >
+          PO Kosong
+        </button>
+      </div>
+
+      {exportNotice && (
+        <div
+          role={exportNotice.type === 'error' ? 'alert' : 'status'}
+          className={cn(
+            'flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs font-semibold',
+            exportNotice.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-300'
+              : 'bg-error-container border-error/25 text-error'
+          )}
+        >
+          <span>{exportNotice.message}</span>
+          <button
+            type="button"
+            onClick={() => setExportNotice(null)}
+            className="underline cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       <DataTable
         data={tickets}
@@ -223,14 +456,22 @@ export function SupportListPage() {
         onPageChange={setCurrentPage}
         onSearchChange={setSearch}
         onSortChange={handleSortChange}
+        columnFilters={columnFilters}
         onFilterChange={handleFilterChange}
         onRefresh={refetch}
-        exportFilename="support-tickets-list"
+        hideExport
+        toolbarActions={
+          <ExportExcelMenu
+            isExporting={isExporting}
+            onExport={(mode) => {
+              void handleExportExcel(mode);
+            }}
+          />
+        }
         emptyTitle="No Support Tickets Found"
         emptyDescription="Try adjusting your search keywords or column filters."
       />
 
-      {/* Confirm Dialog for Delete Ticket */}
       <ConfirmDialog
         isOpen={Boolean(deletingTicket)}
         onClose={() => setDeletingTicket(null)}

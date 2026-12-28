@@ -31,7 +31,7 @@ export interface MemberSupportDetail {
   roleId?: string;
   roleName?: string;
   roleCode?: string;
-  isTicketActive: boolean; // status !== 'DONE' && status !== 'CANCELLED'
+  isTicketActive: boolean; // status !== 'CLOSED' && status !== 'CANCELLED'
 }
 
 export interface ResourceMember {

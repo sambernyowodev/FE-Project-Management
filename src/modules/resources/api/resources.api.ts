@@ -93,7 +93,10 @@ export const resourcesApi = {
       const ticket = sta.ticket;
       const ticketStatus = ticket?.status || sta.status || 'OPEN';
       const normalizedStatus = String(ticketStatus).trim().toUpperCase();
-      const isTicketActive = normalizedStatus !== 'DONE' && normalizedStatus !== 'CANCELLED';
+      const isTicketActive =
+        normalizedStatus !== 'CLOSED' &&
+        normalizedStatus !== 'DONE' &&
+        normalizedStatus !== 'CANCELLED';
 
       const detail: MemberSupportDetail = {
         id: sta.id,

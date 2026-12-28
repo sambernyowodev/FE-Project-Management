@@ -33,10 +33,7 @@ export const ProjectPhase = {
 export const SupportTicketStatus = {
     OPEN: 'OPEN',
     IN_PROGRESS: 'IN PROGRESS',
-    DEV_DONE: 'DEV DONE',
-    SIT_DONE: 'SIT DONE',
-    UAT_DONE: 'UAT DONE',
-    DONE: 'DONE',
     ON_HOLD: 'ON HOLD',
+    CLOSED: 'CLOSED',
     CANCELLED: 'CANCELLED',
 } as const;

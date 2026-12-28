@@ -21,10 +21,6 @@ const statusStyles: Record<StatusType, string> = {
   ON_HOLD: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25",
   CANCELLED: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25",
   OPEN: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25",
-  DEV_DONE: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25",
-  SIT_DONE: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/25",
-  UAT_DONE: "bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/25",
-  DONE: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
 };
 
 export function StatusBadge({ status, className }: Readonly<{ status: string; className?: string }>) {

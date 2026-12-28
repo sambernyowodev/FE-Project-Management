@@ -1376,11 +1376,8 @@ export function ReportsPage() {
                           <option value="ALL">Semua Status Support</option>
                           <option value="OPEN">OPEN</option>
                           <option value="IN PROGRESS">IN PROGRESS</option>
-                          <option value="DEV DONE">DEV DONE</option>
-                          <option value="SIT DONE">SIT DONE</option>
-                          <option value="UAT DONE">UAT DONE</option>
-                          <option value="DONE">DONE</option>
                           <option value="ON HOLD">ON HOLD</option>
+                          <option value="CLOSED">CLOSED</option>
                           <option value="CANCELLED">CANCELLED</option>
                         </select>
                       </div>

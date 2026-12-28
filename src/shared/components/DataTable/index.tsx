@@ -66,6 +66,8 @@ interface DataTableProps<T> {
   rowSelection?: Record<string, boolean>
   onRowSelectionChange?: (rowSelection: Record<string, boolean>) => void
   hideFilter?: boolean
+  hideExport?: boolean
+  toolbarActions?: ReactNode
   showSelection?: boolean
   emptyTitle?: string
   emptyDescription?: string
@@ -99,6 +101,8 @@ export default function DataTable<T>({
   rowSelection: externalRowSelection,
   onRowSelectionChange,
   hideFilter = false,
+  hideExport = false,
+  toolbarActions,
   showSelection,
   emptyTitle = 'No data found',
   emptyDescription = 'Try adjusting your search keywords or filter criteria.',
@@ -345,16 +349,19 @@ export default function DataTable<T>({
               )}
             </button>
           )}
-          <button
-            type="button"
-            onClick={downloadCSV}
-            disabled={displayRows.length === 0}
-            title="Export CSV"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 border border-outline-variant bg-surface rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-all text-xs font-bold shadow-sm disabled:opacity-50 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export</span>
-          </button>
+          {toolbarActions}
+          {!hideExport && (
+            <button
+              type="button"
+              onClick={downloadCSV}
+              disabled={displayRows.length === 0}
+              title="Export CSV"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 border border-outline-variant bg-surface rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-background transition-all text-xs font-bold shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export</span>
+            </button>
+          )}
           {onRefresh && (
             <button
               type="button"

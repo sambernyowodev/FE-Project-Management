@@ -819,12 +819,27 @@ export type Database = {
           application_id: string | null
           notes: string | null
           pic_client: string | null
+          po_id: string | null
           start_date: string | null
           status: Database["public"]["Enums"]["support_ticket_status"]
           ticket_code: string
           update_date: string | null
           updated_at: string
           updated_by: string | null
+          support_category: string | null
+          reported_at: string | null
+          response_at: string | null
+          resolved_at: string | null
+          severity: string | null
+          activity_category: string | null
+          request_type: string | null
+          root_cause: string | null
+          sla_status: string | null
+          feature_module: string | null
+          case_type: string | null
+          ref_number: string | null
+          requester_initial: string | null
+          response_method: string | null
         }
         Insert: {
           created_at?: string
@@ -842,12 +857,27 @@ export type Database = {
           application_id?: string | null
           notes?: string | null
           pic_client?: string | null
+          po_id?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["support_ticket_status"]
           ticket_code: string
           update_date?: string | null
           updated_at?: string
           updated_by?: string | null
+          support_category?: string | null
+          reported_at?: string | null
+          response_at?: string | null
+          resolved_at?: string | null
+          severity?: string | null
+          activity_category?: string | null
+          request_type?: string | null
+          root_cause?: string | null
+          sla_status?: string | null
+          feature_module?: string | null
+          case_type?: string | null
+          ref_number?: string | null
+          requester_initial?: string | null
+          response_method?: string | null
         }
         Update: {
           created_at?: string
@@ -865,12 +895,27 @@ export type Database = {
           application_id?: string | null
           notes?: string | null
           pic_client?: string | null
+          po_id?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["support_ticket_status"]
           ticket_code?: string
           update_date?: string | null
           updated_at?: string
           updated_by?: string | null
+          support_category?: string | null
+          reported_at?: string | null
+          response_at?: string | null
+          resolved_at?: string | null
+          severity?: string | null
+          activity_category?: string | null
+          request_type?: string | null
+          root_cause?: string | null
+          sla_status?: string | null
+          feature_module?: string | null
+          case_type?: string | null
+          ref_number?: string | null
+          requester_initial?: string | null
+          response_method?: string | null
         }
         Relationships: [
           {
@@ -939,11 +984,8 @@ export type Database = {
       support_ticket_status:
       | "OPEN"
       | "IN PROGRESS"
-      | "DEV DONE"
-      | "SIT DONE"
-      | "UAT DONE"
-      | "DONE"
       | "ON HOLD"
+      | "CLOSED"
       | "CANCELLED"
     }
     CompositeTypes: {
@@ -1116,11 +1158,8 @@ export const Constants = {
       support_ticket_status: [
         "OPEN",
         "IN PROGRESS",
-        "DEV DONE",
-        "SIT DONE",
-        "UAT DONE",
-        "DONE",
         "ON HOLD",
+        "CLOSED",
         "CANCELLED",
       ],
     },

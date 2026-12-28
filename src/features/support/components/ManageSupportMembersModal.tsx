@@ -388,8 +388,9 @@ export function ManageSupportMembersModal({ isOpen, onClose, ticketId, assignees
                   >
                     <option value={SupportTicketStatus.OPEN}>OPEN</option>
                     <option value={SupportTicketStatus.IN_PROGRESS}>IN PROGRESS</option>
-                    <option value={SupportTicketStatus.DONE}>DONE</option>
                     <option value={SupportTicketStatus.ON_HOLD}>ON HOLD</option>
+                    <option value={SupportTicketStatus.CLOSED}>CLOSED</option>
+                    <option value={SupportTicketStatus.CANCELLED}>CANCELLED</option>
                   </select>
                 </div>
               </div>
