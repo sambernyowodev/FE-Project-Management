@@ -18,7 +18,7 @@ import {
   exportSupportTicketsToExcel,
   type SupportExcelExportMode,
 } from '@/modules/support/utils/supportExcelExporter';
-import { getSupportCategoryMeta } from '@/modules/support/utils';
+import { getSupportCategoryMeta, getTodayDateInput } from '@/modules/support/utils';
 import {
   GENERAL_CATEGORY_META,
   SUPPORT_CATEGORY_OPTIONS,
@@ -106,12 +106,27 @@ function ExportExcelMenu({ isExporting, onExport }: Readonly<ExportExcelMenuProp
   );
 }
 
+interface DateRangeFilter {
+  from?: string;
+  to?: string;
+}
+
+function getDateRangeFilter(val: unknown): DateRangeFilter {
+  if (typeof val === 'object' && val !== null) {
+    return val as DateRangeFilter;
+  }
+  return {};
+}
+
 export function SupportListPage() {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<string | undefined>(undefined);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>(() => {
+    const today = getTodayDateInput();
+    return [{ id: 'startDate', value: { from: today, to: today } }];
+  });
   const [deletingTicket, setDeletingTicket] = useState<{ id: string; code: string } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -160,14 +175,28 @@ export function SupportListPage() {
 
   const activeCategoryFilter = (filterObject.supportCategory as string) || '';
   const isEmptyPoFilterActive = filterObject.poId === 'null';
+  const dateRangeFilter = getDateRangeFilter(filterObject.startDate);
+  const todayStr = getTodayDateInput();
+  const isTodayRangeActive =
+    dateRangeFilter.from === todayStr && dateRangeFilter.to === todayStr;
 
-  const setQuickFilter = (id: string, value: string | undefined) => {
+  const setQuickFilter = (id: string, value: unknown) => {
     setColumnFilters((prev) => {
       const rest = prev.filter((item) => item.id !== id);
-      if (!value) return rest;
+      if (value === undefined || value === null || value === '') return rest;
       return [...rest, { id, value }];
     });
     setCurrentPage(1);
+  };
+
+  const handleDateRangeChange = (bound: 'from' | 'to', nextVal: string) => {
+    const nextFrom = bound === 'from' ? nextVal || undefined : dateRangeFilter.from;
+    let nextTo = bound === 'to' ? nextVal || undefined : dateRangeFilter.to;
+    if (nextFrom && nextTo && nextFrom > nextTo) {
+      nextTo = nextFrom;
+    }
+    const nextRange = nextFrom || nextTo ? { from: nextFrom, to: nextTo } : undefined;
+    setQuickFilter('startDate', nextRange);
   };
 
   const handleSortChange = (sortingState: SortingState) => {
@@ -291,7 +320,7 @@ export function SupportListPage() {
       header: 'Date',
       accessorKey: 'startDate',
       meta: {
-        filterType: 'date',
+        filterType: 'dateRange',
       },
       cell: ({ row }) => (
         <span className="text-secondary">{formatDate(row.original.startDate, 'short')}</span>
@@ -421,6 +450,56 @@ export function SupportListPage() {
         >
           PO Kosong
         </button>
+
+        <span className="h-5 w-px bg-outline-variant mx-1 hidden sm:inline-block" />
+
+        {/* Date Range Quick Bar */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-surface border border-outline-variant rounded-xl px-2.5 py-1">
+          <label htmlFor="support-filter-date-from" className="text-[11px] font-bold text-secondary">
+            Tanggal:
+          </label>
+          <input
+            id="support-filter-date-from"
+            type="date"
+            value={dateRangeFilter.from || ''}
+            onChange={(e) => handleDateRangeChange('from', e.target.value)}
+            aria-label="Filter tanggal mulai"
+            className="text-xs bg-transparent text-on-background font-medium focus:outline-none cursor-pointer"
+          />
+          <span className="text-xs text-secondary">-</span>
+          <input
+            id="support-filter-date-to"
+            type="date"
+            value={dateRangeFilter.to || ''}
+            min={dateRangeFilter.from || undefined}
+            onChange={(e) => handleDateRangeChange('to', e.target.value)}
+            aria-label="Filter tanggal selesai"
+            className="text-xs bg-transparent text-on-background font-medium focus:outline-none cursor-pointer"
+          />
+          <button
+            type="button"
+            onClick={() =>
+              setQuickFilter('startDate', { from: todayStr, to: todayStr })
+            }
+            className={cn(
+              'px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer',
+              isTodayRangeActive
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface-container-low text-secondary hover:text-primary'
+            )}
+          >
+            Hari Ini
+          </button>
+          {(dateRangeFilter.from || dateRangeFilter.to) && (
+            <button
+              type="button"
+              onClick={() => setQuickFilter('startDate', undefined)}
+              className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-secondary hover:text-error transition-colors cursor-pointer"
+            >
+              Semua
+            </button>
+          )}
+        </div>
       </div>
 
       {exportNotice && (

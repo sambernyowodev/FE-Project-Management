@@ -9,6 +9,7 @@ import {
   type SortingState,
   type ColumnFiltersState,
   type ColumnDef,
+  type Row,
   type RowData,
 } from '@tanstack/react-table'
 import {
@@ -41,8 +42,14 @@ declare module '@tanstack/react-table' {
 // Re-export ColumnDef so consumer pages keep the same import path
 export type { ColumnDef }
 
+interface DateRangeFilterValue {
+  from?: string;
+  to?: string;
+}
+
 interface DataTableProps<T> {
   data: T[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   columns: ColumnDef<T, any>[]
   searchPlaceholder?: string
   searchKey?: keyof T
@@ -107,7 +114,7 @@ export default function DataTable<T>({
   emptyTitle = 'No data found',
   emptyDescription = 'Try adjusting your search keywords or filter criteria.',
   onRefresh,
-}: DataTableProps<T>) {
+}: Readonly<DataTableProps<T>>) {
   const shouldShowSelection = showSelection ?? Boolean(onRowSelectionChange || externalRowSelection)
   const [searchTerm, setSearchTerm] = useState('')
   const [showFilters, setShowFilters] = useState(defaultShowFilters)
@@ -124,7 +131,7 @@ export default function DataTable<T>({
       if (col.meta?.filterType === 'dateRange' && !col.filterFn) {
         return {
           ...col,
-          filterFn: (row: any, columnId: string, value: { from?: string; to?: string }) => {
+          filterFn: (row: Row<T>, columnId: string, value: DateRangeFilterValue | undefined) => {
             if (!value || (!value.from && !value.to)) return true
             const rowVal = row.getValue(columnId)
             if (!rowVal) return false
@@ -440,10 +447,10 @@ export default function DataTable<T>({
                     <div className="relative flex items-center gap-1 w-full">
                       <input
                         type="date"
-                        value={((column.getFilterValue() as any)?.from) || ''}
+                        value={((column.getFilterValue() as DateRangeFilterValue | undefined)?.from) || ''}
                         onChange={(e) => {
                           const from = e.target.value || undefined
-                          const currentVal = (column.getFilterValue() as any) || {}
+                          const currentVal = (column.getFilterValue() as DateRangeFilterValue | undefined) || {}
                           let to = currentVal.to
                           if (from && to && from > to) {
                             to = from
@@ -461,11 +468,11 @@ export default function DataTable<T>({
                       <span className="text-[10px] text-secondary font-medium shrink-0">-</span>
                       <input
                         type="date"
-                        value={((column.getFilterValue() as any)?.to) || ''}
-                        min={((column.getFilterValue() as any)?.from) || undefined}
+                        value={((column.getFilterValue() as DateRangeFilterValue | undefined)?.to) || ''}
+                        min={((column.getFilterValue() as DateRangeFilterValue | undefined)?.from) || undefined}
                         onChange={(e) => {
                           const to = e.target.value || undefined
-                          const currentVal = (column.getFilterValue() as any) || {}
+                          const currentVal = (column.getFilterValue() as DateRangeFilterValue | undefined) || {}
                           const from = currentVal.from
                           const next = (from || to) ? { from, to } : undefined
                           column.setFilterValue(next)
@@ -591,13 +598,13 @@ export default function DataTable<T>({
           </thead>
           <tbody className="divide-y divide-outline-variant/60 text-on-background">
             {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="animate-pulse">
+              ['row-1', 'row-2', 'row-3', 'row-4', 'row-5'].map((rowKey) => (
+                <tr key={rowKey} className="animate-pulse">
                   {shouldShowSelection && (
                     <td className="py-3.5 px-4"><div className="w-4 h-4 bg-surface-container-high rounded mx-auto" /></td>
                   )}
-                  {columns.map((_, j) => (
-                    <td key={j} className="py-3.5 px-4">
+                  {columns.map((col, colIdx) => (
+                    <td key={col.id || `skeleton-col-${colIdx}`} className="py-3.5 px-4">
                       <div className="h-4 bg-surface-container-high rounded w-full max-w-[80%]" />
                     </td>
                   ))}
@@ -610,7 +617,7 @@ export default function DataTable<T>({
                 </td>
               </tr>
             ) : (
-              displayRows.map((row: any) => (
+              displayRows.map((row) => (
                 <tr key={row.id} className="hover:bg-surface-container-low/50 transition-colors group">
                   {shouldShowSelection && (
                     <td className="py-3.5 px-4 text-center">
@@ -622,7 +629,7 @@ export default function DataTable<T>({
                       />
                     </td>
                   )}
-                  {row.getVisibleCells().map((cell: any) => {
+                  {row.getVisibleCells().map((cell) => {
                     const meta = cell.column.columnDef.meta
                     return (
                       <td key={cell.id} className={cn('py-3.5 px-4 text-xs', meta?.className)}>

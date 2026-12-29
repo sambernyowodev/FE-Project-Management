@@ -200,13 +200,92 @@ function buildSelectQuery(canUsePo: boolean, includeAssignees = false): string {
   return parts.join(', ');
 }
 
-function applyTicketFilters<TQuery extends {
+interface DateRangeFilterValue {
+  from?: string;
+  to?: string;
+}
+
+type FilterableTicketQuery<TQuery> = {
   or: (filters: string) => TQuery;
   eq: (column: string, value: unknown) => TQuery;
+  gte: (column: string, value: unknown) => TQuery;
+  lte: (column: string, value: unknown) => TQuery;
   is: (column: string, value: null) => TQuery;
   not: (column: string, operator: string, value: null) => TQuery;
   ilike: (column: string, pattern: string) => TQuery;
-}>(
+};
+
+function applyStartDateFilter<TQuery extends FilterableTicketQuery<TQuery>>(
+  query: TQuery,
+  val: unknown
+): TQuery {
+  if (typeof val === 'string') {
+    return query.eq('start_date', val);
+  }
+  if (typeof val === 'object' && val !== null) {
+    const range = val as DateRangeFilterValue;
+    let nextQuery = query;
+    if (range.from) nextQuery = nextQuery.gte('start_date', range.from);
+    if (range.to) nextQuery = nextQuery.lte('start_date', range.to);
+    return nextQuery;
+  }
+  return query;
+}
+
+function applyPoFilter<TQuery extends FilterableTicketQuery<TQuery>>(
+  query: TQuery,
+  val: unknown
+): TQuery {
+  if (val === 'null') return query.is('po_id', null);
+  if (val === 'not_null') return query.not('po_id', 'is', null);
+  return query.eq('po_id', val);
+}
+
+const DIRECT_EQ_FILTER_MAP: Record<string, string> = {
+  status: 'status',
+  companyId: 'company_id',
+  departmentId: 'department_id',
+  businessOwnerId: 'business_owner_id',
+};
+
+function applySingleTicketFilter<TQuery extends FilterableTicketQuery<TQuery>>(
+  query: TQuery,
+  key: string,
+  val: unknown,
+  options: { canUsePo: boolean; canUseCategoryCols: boolean }
+): TQuery {
+  const directCol = DIRECT_EQ_FILTER_MAP[key];
+  if (directCol) return query.eq(directCol, val);
+
+  if (key === 'poId' && options.canUsePo) {
+    return applyPoFilter(query, val);
+  }
+  if (key === 'supportCategory' && options.canUseCategoryCols) {
+    return query.eq('support_category', val);
+  }
+  if (key === 'severity' && options.canUseCategoryCols) {
+    return query.eq('severity', val);
+  }
+  if (key === 'applicationId' || key === 'masterProjectId') {
+    return val === 'null' ? query.is('application_id', null) : query.eq('application_id', val);
+  }
+  if (key === 'ticketCode') {
+    return query.ilike('ticket_code', `%${String(val)}%`);
+  }
+  if (key === 'projectName') {
+    return query.ilike('application.name', `%${String(val)}%`);
+  }
+  if (key === 'startDate') {
+    return applyStartDateFilter(query, val);
+  }
+  if (key === 'hoursSpent') {
+    const parsedHours = Number(val);
+    return Number.isNaN(parsedHours) ? query : query.eq('hours_spent', parsedHours);
+  }
+  return query;
+}
+
+function applyTicketFilters<TQuery extends FilterableTicketQuery<TQuery>>(
   initialQuery: TQuery,
   params: { search?: string; filter?: string } | undefined,
   options: { canUsePo: boolean; canUseCategoryCols: boolean }
@@ -226,42 +305,7 @@ function applyTicketFilters<TQuery extends {
     const filters = JSON.parse(params.filter) as Record<string, unknown>;
     for (const [key, val] of Object.entries(filters)) {
       if (val === undefined || val === null || val === '') continue;
-
-      if (key === 'status') {
-        query = query.eq('status', val);
-      } else if (key === 'companyId') {
-        query = query.eq('company_id', val);
-      } else if (key === 'departmentId') {
-        query = query.eq('department_id', val);
-      } else if (key === 'businessOwnerId') {
-        query = query.eq('business_owner_id', val);
-      } else if (key === 'poId' && options.canUsePo) {
-        if (val === 'null') {
-          query = query.is('po_id', null);
-        } else if (val === 'not_null') {
-          query = query.not('po_id', 'is', null);
-        } else {
-          query = query.eq('po_id', val);
-        }
-      } else if (key === 'supportCategory' && options.canUseCategoryCols) {
-        query = query.eq('support_category', val);
-      } else if (key === 'severity' && options.canUseCategoryCols) {
-        query = query.eq('severity', val);
-      } else if (key === 'applicationId' || key === 'masterProjectId') {
-        if (val === 'null') {
-          query = query.is('application_id', null);
-        } else {
-          query = query.eq('application_id', val);
-        }
-      } else if (key === 'ticketCode') {
-        query = query.ilike('ticket_code', `%${String(val)}%`);
-      } else if (key === 'projectName') {
-        query = query.ilike('application.name', `%${String(val)}%`);
-      } else if (key === 'startDate') {
-        query = query.eq('start_date', val);
-      } else if (key === 'hoursSpent') {
-        query = query.eq('hours_spent', Number(val));
-      }
+      query = applySingleTicketFilter(query, key, val, options);
     }
   } catch (e) {
     console.error('Error parsing filter params', e);
@@ -452,7 +496,7 @@ export const supportApi = {
       query = query.eq('support_category', params.category);
     }
 
-    query = applyTicketSort(query, params?.sort || '-startDate');
+    query = applyTicketSort(query, params?.sort);
     const { data, error } = await query.range(0, 4999);
     if (error) throw error;
 
