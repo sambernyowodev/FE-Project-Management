@@ -52,6 +52,11 @@ export function getTodayDateInput(): string {
   return toDateInputValue(new Date().toISOString());
 }
 
+export function getStartOfCurrentYearDateInput(): string {
+  const year = new Date().getFullYear();
+  return `${year}-01-01`;
+}
+
 export function toIsoTimestampOrNull(value?: string | null): string | null {
   if (!value?.trim()) return null;
   const trimmed = value.trim();

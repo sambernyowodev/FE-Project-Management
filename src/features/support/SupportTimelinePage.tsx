@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useGetSupportTicket, useGetTicketAssignees } from '@/modules/support/hooks/useSupportTickets';
+import type { SupportTicketAssignee } from '@/modules/support/types';
 import { useGetResourceWorkloadMap } from '@/modules/resources/hooks/useResources';
 import { ManageSupportMembersModal } from './components/ManageSupportMembersModal';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
@@ -46,14 +47,14 @@ export function SupportTimelinePage() {
     );
   }
 
-  const totalHoursAssigned = assignees.reduce((acc: number, curr: any) => acc + Number(curr.hoursSpent || 0), 0);
+  const totalHoursAssigned = assignees.reduce((acc: number, curr: SupportTicketAssignee) => acc + Number(curr.hoursSpent || 0), 0);
 
   const getInitials = (name: string) => {
     if (!name) return '??';
     return name.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
   };
 
-  const getAvatarBg = (id: any) => {
+  const getAvatarBg = (value: string | number | null | undefined) => {
     const gradients = [
       'from-blue-500 to-indigo-600',
       'from-emerald-500 to-teal-600',
@@ -62,9 +63,9 @@ export function SupportTimelinePage() {
       'from-rose-500 to-red-600',
       'from-cyan-500 to-sky-600'
     ];
-    const index = typeof id === 'string'
-      ? id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-      : Number(id || 0);
+    const index = typeof value === 'string'
+      ? value.split('').reduce((acc, char) => acc + (char.codePointAt(0) ?? 0), 0)
+      : Number(value || 0);
     return gradients[index % gradients.length];
   };
 
@@ -234,7 +235,7 @@ export function SupportTimelinePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant/60 text-xs">
-                  {assignees.map((assignee: any) => {
+                  {assignees.map((assignee: SupportTicketAssignee) => {
                     const userName = assignee.user?.fullName || `Member ID: ${assignee.memberId}`;
                     const userEmail = assignee.user?.email || '';
 
@@ -290,7 +291,7 @@ export function SupportTimelinePage() {
 
                         {/* Status */}
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider ${assignee.status === 'CLOSED' || assignee.status === 'DONE'
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider ${assignee.status === 'CLOSED'
                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                             : assignee.status === 'IN PROGRESS'
                               ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25'

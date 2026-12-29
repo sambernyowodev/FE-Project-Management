@@ -7,6 +7,7 @@ import {
   Loader2,
   TicketCheck,
   Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -19,13 +20,16 @@ import {
   exportSupportTicketsToExcel,
   type SupportExcelExportMode,
 } from '@/modules/support/utils/supportExcelExporter';
-import { getSupportCategoryMeta, getTodayDateInput } from '@/modules/support/utils';
+import { getStartOfCurrentYearDateInput, getSupportCategoryMeta, getTodayDateInput } from '@/modules/support/utils';
+import type { ImportableSupportCategory } from '@/modules/support/utils/supportExcelImporter';
 import {
   GENERAL_CATEGORY_META,
   SUPPORT_CATEGORY_OPTIONS,
 } from '@/modules/support/constants';
 import { useGetPurchaseOrders } from '@/modules/purchase-orders/hooks/usePurchaseOrders';
 import { useGetMasterProjects } from '@/modules/master/projects/hooks/useMasterProjects';
+import { useGetUsers } from '@/modules/master/users/hooks/useUsers';
+import { ImportSupportTicketsModal } from './components/ImportSupportTicketsModal';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
 import { PageHeader } from '@/shared/components/common/PageHeader';
@@ -124,12 +128,18 @@ export function SupportListPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<string | undefined>(undefined);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>(() => {
-    const today = getTodayDateInput();
-    return [{ id: 'startDate', value: { from: today, to: today } }];
-  });
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>(() => [
+    {
+      id: 'startDate',
+      value: {
+        from: getStartOfCurrentYearDateInput(),
+        to: getTodayDateInput(),
+      },
+    },
+  ]);
   const [deletingTicket, setDeletingTicket] = useState<{ id: string; code: string } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const filterObject: Record<string, unknown> = {};
@@ -151,6 +161,13 @@ export function SupportListPage() {
 
   const { data: masterAppsData } = useGetMasterProjects({ perPage: 1000 });
   const masterApps = masterAppsData?.data || [];
+
+  const { data: usersData } = useGetUsers({ perPage: 500 });
+  const memberOptions = (usersData?.data || []).map((u) => ({
+    id: u.id,
+    fullName: u.fullName,
+    email: u.email,
+  }));
 
   const poFilterOptions = [
     { label: 'Tanpa PO (PO Kosong)', value: 'null' },
@@ -526,15 +543,50 @@ export function SupportListPage() {
         onRefresh={refetch}
         hideExport
         toolbarActions={
-          <ExportExcelMenu
-            isExporting={isExporting}
-            onExport={(mode) => {
-              void handleExportExcel(mode);
-            }}
-          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsImportModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-primary/30 bg-primary/10 text-primary rounded-lg hover:bg-primary/15 transition-all text-xs font-bold shadow-sm cursor-pointer"
+              title="Import Excel per kategori"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Import Excel</span>
+            </button>
+            <ExportExcelMenu
+              isExporting={isExporting}
+              onExport={(mode) => {
+                void handleExportExcel(mode);
+              }}
+            />
+          </div>
         }
         emptyTitle="No Support Tickets Found"
         emptyDescription="Try adjusting your search keywords or column filters."
+      />
+
+      <ImportSupportTicketsModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        defaultCategory={
+          activeCategoryFilter === 'WFC' || activeCategoryFilter === 'MOANA' || activeCategoryFilter === 'HUM'
+            ? (activeCategoryFilter as ImportableSupportCategory)
+            : 'WFC'
+        }
+        existingTickets={tickets}
+        referenceData={{
+          apps: masterApps.map((app) => ({ id: app.id, name: app.name })),
+          pos: purchaseOrders.map((po) => ({
+            id: po.id,
+            poNumber: po.poNumber,
+            poName: po.poName,
+          })),
+          members: memberOptions,
+        }}
+        onSuccess={(summary) => {
+          setExportNotice({ type: 'success', message: summary });
+          void refetch();
+        }}
       />
 
       <ConfirmDialog

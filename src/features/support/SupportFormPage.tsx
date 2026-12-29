@@ -293,7 +293,7 @@ function SupportFormContent({
     }
 
     createMutation.mutate(payload, {
-      onSuccess: () => navigate('/support'),
+      onSuccess: (created) => navigate(`/support/${created.id}/timeline`),
       onError: (err: Error) => setError(err.message || 'Gagal membuat ticket'),
     });
   };

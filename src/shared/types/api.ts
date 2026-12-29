@@ -980,7 +980,7 @@ export type Database = {
       | "COMPLETED"
       | "CLOSED"
       | "CANCELLED"
-      support_ticket_detail_status: "OPEN" | "IN PROGRESS" | "DONE" | "ON HOLD"
+      support_ticket_detail_status: "OPEN" | "IN PROGRESS" | "CLOSED" | "ON HOLD" | "CANCELLED"
       support_ticket_status:
       | "OPEN"
       | "IN PROGRESS"
@@ -1154,7 +1154,7 @@ export const Constants = {
         "CLOSED",
         "CANCELLED",
       ],
-      support_ticket_detail_status: ["OPEN", "IN PROGRESS", "DONE", "ON HOLD"],
+      support_ticket_detail_status: ["OPEN", "IN PROGRESS", "CLOSED", "ON HOLD", "CANCELLED"],
       support_ticket_status: [
         "OPEN",
         "IN PROGRESS",
