@@ -8,6 +8,7 @@ import {
   TicketCheck,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import {
   useDeleteSupportTicket,
@@ -176,9 +177,6 @@ export function SupportListPage() {
   const activeCategoryFilter = (filterObject.supportCategory as string) || '';
   const isEmptyPoFilterActive = filterObject.poId === 'null';
   const dateRangeFilter = getDateRangeFilter(filterObject.startDate);
-  const todayStr = getTodayDateInput();
-  const isTodayRangeActive =
-    dateRangeFilter.from === todayStr && dateRangeFilter.to === todayStr;
 
   const setQuickFilter = (id: string, value: unknown) => {
     setColumnFilters((prev) => {
@@ -476,27 +474,15 @@ export function SupportListPage() {
             aria-label="Filter tanggal selesai"
             className="text-xs bg-transparent text-on-background font-medium focus:outline-none cursor-pointer"
           />
-          <button
-            type="button"
-            onClick={() =>
-              setQuickFilter('startDate', { from: todayStr, to: todayStr })
-            }
-            className={cn(
-              'px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer',
-              isTodayRangeActive
-                ? 'bg-primary text-on-primary'
-                : 'bg-surface-container-low text-secondary hover:text-primary'
-            )}
-          >
-            Hari Ini
-          </button>
           {(dateRangeFilter.from || dateRangeFilter.to) && (
             <button
               type="button"
               onClick={() => setQuickFilter('startDate', undefined)}
-              className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-secondary hover:text-error transition-colors cursor-pointer"
+              title="Hapus filter tanggal"
+              aria-label="Hapus filter tanggal"
+              className="p-0.5 rounded text-secondary hover:text-error transition-colors cursor-pointer"
             >
-              Semua
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
