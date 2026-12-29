@@ -617,6 +617,39 @@ export const supportApi = {
     return mapTicket(ticket as unknown as RawTicketRow);
   },
 
+  bulkUpdateTickets: async (
+    ids: string[],
+    data: { poId?: string | null; status?: string }
+  ): Promise<number> => {
+    if (ids.length === 0) return 0;
+
+    const canUsePo = await checkPoIdSupportColumn();
+    const rawPatch: Record<string, unknown> = {};
+    if (canUsePo && data.poId !== undefined) {
+      rawPatch.po_id = data.poId || null;
+    }
+    if (data.status !== undefined) {
+      rawPatch.status = data.status;
+    }
+    if (Object.keys(rawPatch).length === 0) return 0;
+
+    const patch = await withAuditUpdated(rawPatch);
+    const chunkSize = 200;
+    let updatedTotal = 0;
+
+    for (let i = 0; i < ids.length; i += chunkSize) {
+      const chunk = ids.slice(i, i + chunkSize);
+      const { error } = await supabase
+        .from('support_tickets')
+        .update(patch)
+        .in('id', chunk);
+      if (error) throw error;
+      updatedTotal += chunk.length;
+    }
+
+    return updatedTotal;
+  },
+
   deleteTicket: async (id: string): Promise<void> => {
     const { error } = await supabase.from('support_tickets').delete().eq('id', id);
     if (error) throw error;

@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Edit,
   FileSpreadsheet,
+  Layers,
   Loader2,
   TicketCheck,
   Trash2,
@@ -30,6 +31,7 @@ import { useGetPurchaseOrders } from '@/modules/purchase-orders/hooks/usePurchas
 import { useGetMasterProjects } from '@/modules/master/projects/hooks/useMasterProjects';
 import { useGetUsers } from '@/modules/master/users/hooks/useUsers';
 import { ImportSupportTicketsModal } from './components/ImportSupportTicketsModal';
+import { BulkUpdateSupportModal } from './components/BulkUpdateSupportModal';
 import { StatusBadge } from '@/shared/components/common/StatusBadge';
 import { ConfirmDialog } from '@/shared/components/common/ConfirmDialog';
 import { PageHeader } from '@/shared/components/common/PageHeader';
@@ -140,6 +142,8 @@ export function SupportListPage() {
   const [deletingTicket, setDeletingTicket] = useState<{ id: string; code: string } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isBulkUpdateOpen, setIsBulkUpdateOpen] = useState(false);
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
   const [exportNotice, setExportNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const filterObject: Record<string, unknown> = {};
@@ -190,6 +194,11 @@ export function SupportListPage() {
 
   const tickets = data?.data || [];
   const totalItems = data?.meta?.total || 0;
+
+  const selectedTicketIds = Object.entries(rowSelection)
+    .filter(([, selected]) => selected)
+    .map(([rowIdx]) => tickets[Number(rowIdx)]?.id)
+    .filter((id): id is string => Boolean(id));
 
   const activeCategoryFilter = (filterObject.supportCategory as string) || '';
   const isEmptyPoFilterActive = filterObject.poId === 'null';
@@ -535,15 +544,41 @@ export function SupportListPage() {
         addLabel="New Ticket"
         totalItems={totalItems}
         currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        onSearchChange={setSearch}
+        onPageChange={(page) => {
+          setRowSelection({});
+          setCurrentPage(page);
+        }}
+        onSearchChange={(term) => {
+          setRowSelection({});
+          setSearch(term);
+        }}
         onSortChange={handleSortChange}
         columnFilters={columnFilters}
-        onFilterChange={handleFilterChange}
+        onFilterChange={(nextFilters) => {
+          setRowSelection({});
+          handleFilterChange(nextFilters);
+        }}
+        rowSelection={rowSelection}
+        onRowSelectionChange={setRowSelection}
+        showSelection
         onRefresh={refetch}
         hideExport
         toolbarActions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={totalItems === 0}
+              onClick={() => setIsBulkUpdateOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 rounded-lg hover:bg-amber-500/15 transition-all text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+              title="Bulk update PO dan Status tiket"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>
+                {selectedTicketIds.length > 0
+                  ? `Bulk Update (${selectedTicketIds.length})`
+                  : 'Bulk Update'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => setIsImportModalOpen(true)}
@@ -563,6 +598,25 @@ export function SupportListPage() {
         }
         emptyTitle="No Support Tickets Found"
         emptyDescription="Try adjusting your search keywords or column filters."
+      />
+
+      <BulkUpdateSupportModal
+        key={`bulk-${isBulkUpdateOpen ? 'open' : 'closed'}-${selectedTicketIds.length}`}
+        isOpen={isBulkUpdateOpen}
+        onClose={() => setIsBulkUpdateOpen(false)}
+        selectedIds={selectedTicketIds}
+        totalFilteredCount={totalItems}
+        filterQuery={{ sort, search, filter: filterString }}
+        purchaseOrders={purchaseOrders.map((po) => ({
+          id: po.id,
+          poNumber: po.poNumber,
+          poName: po.poName,
+        }))}
+        onSuccess={(message) => {
+          setRowSelection({});
+          setExportNotice({ type: 'success', message });
+          void refetch();
+        }}
       />
 
       <ImportSupportTicketsModal
